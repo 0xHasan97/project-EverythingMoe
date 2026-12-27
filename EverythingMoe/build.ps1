@@ -87,35 +87,11 @@ function Invoke-Tool {
 }
 
 # aapt2 on Windows writes nested asset paths with backslashes; Android's AssetManager wants
-# forward slashes (PdfBox looks up its font resources by such a path), so rewrite them.
+# forward slashes (PdfBox looks up its font resources by such a path). Only the name bytes
+# change (same length), so every entry keeps its exact compression and resources.arsc
+# stays stored for Android 11+.
 function Repair-ApkAssetNames([string]$ApkPath) {
-    $tmp = "$ApkPath.assetsfix"
-    if (Test-Path $tmp) { Remove-Item -Force $tmp }
-    $src = [System.IO.Compression.ZipFile]::OpenRead($ApkPath)
-    $dstStream = [System.IO.File]::Open($tmp, [System.IO.FileMode]::Create)
-    $dst = New-Object System.IO.Compression.ZipArchive($dstStream, [System.IO.Compression.ZipArchiveMode]::Create)
-    $fixed = 0
-    try {
-        foreach ($entry in $src.Entries) {
-            $name = $entry.FullName.Replace('\', '/')
-            if ($name -ne $entry.FullName) { $fixed++ }
-            $copy = $dst.CreateEntry($name, [System.IO.Compression.CompressionLevel]::Optimal)
-            $copy.LastWriteTime = $entry.LastWriteTime
-            $in = $entry.Open()
-            $out = $copy.Open()
-            try {
-                $in.CopyTo($out)
-            } finally {
-                $in.Dispose()
-                $out.Dispose()
-            }
-        }
-    } finally {
-        $src.Dispose()
-        $dst.Dispose()
-        $dstStream.Dispose()
-    }
-    Move-Item -Force $tmp $ApkPath
+    $fixed = [BuildZip]::FixNames($ApkPath)
     if ($fixed -gt 0) { Write-Host "    fixed $fixed nested asset path(s)" }
 }
 
@@ -130,6 +106,45 @@ using System.Text;
 
 public static class BuildZip
 {
+    // Changes backslashes in entry names to forward slashes in place; sizes and offsets
+    // stay the same, so compression (including stored resources.arsc) is untouched.
+    public static int FixNames(string path)
+    {
+        byte[] archive = File.ReadAllBytes(path);
+        int count = BitConverter.ToUInt16(archive, archive.Length - 12);
+        int directoryStart = (int)BitConverter.ToUInt32(archive, archive.Length - 6);
+        int fixedCount = 0;
+        int at = directoryStart;
+        for (int i = 0; i < count; i++)
+        {
+            int nameLength = archive[at + 28] | (archive[at + 29] << 8);
+            int extraLength = archive[at + 30] | (archive[at + 31] << 8);
+            int commentLength = archive[at + 32] | (archive[at + 33] << 8);
+            int offset = (int)BitConverter.ToUInt32(archive, at + 42);
+            int localNameLength = archive[offset + 26] | (archive[offset + 27] << 8);
+            bool changed = false;
+            for (int j = 0; j < nameLength; j++)
+            {
+                if (archive[at + 46 + j] == (byte)'\\')
+                {
+                    archive[at + 46 + j] = (byte)'/';
+                    changed = true;
+                }
+            }
+            for (int j = 0; j < localNameLength && j < nameLength; j++)
+            {
+                if (archive[offset + 30 + j] == (byte)'\\')
+                {
+                    archive[offset + 30 + j] = (byte)'/';
+                }
+            }
+            if (changed) { fixedCount++; }
+            at += 46 + nameLength + extraLength + commentLength;
+        }
+        if (fixedCount > 0) { File.WriteAllBytes(path, archive); }
+        return fixedCount;
+    }
+
     // Rewrites the linked package as itself plus the .so files of nativeDir, given as
     // <nativeDir>/lib/<abi>/lib*.so. Every entry of the linked package is carried over
     // byte for byte (aapt2 already decided how each is compressed); the libraries are
