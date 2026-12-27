@@ -1,37 +1,23 @@
 package com.everythingmoe.app;
 
 import android.app.Activity;
-import android.app.AlertDialog;
-import android.content.DialogInterface;
 import android.content.Intent;
 import android.content.pm.PackageInfo;
-import android.graphics.Typeface;
-import android.net.Uri;
 import android.os.Bundle;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
-import android.webkit.CookieManager;
-import android.webkit.WebStorage;
-import android.webkit.WebViewDatabase;
-import android.widget.CompoundButton;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
-import android.widget.Switch;
 import android.widget.TextView;
-import android.widget.Toast;
-
-import java.io.File;
-import java.util.Locale;
 
 /** App level switches, grouped into the sections they belong to. */
 public class SettingsActivity extends Activity {
 
     private LinearLayout content;
-    private boolean notifBlockedShown;
-    /** The profile this screen drew, so a change on its own screen repaints the row. */
-    private int paintedProfile;
+    /** The theme this screen was drawn with, so a change can rebuild it. */
+    private int paintedTheme;
 
     @Override
     protected void onResume() {
@@ -40,8 +26,7 @@ public class SettingsActivity extends Activity {
             recreate();
             return;
         }
-        if (content != null && (notificationsBlocked() != notifBlockedShown
-                || paintedProfile != Profiles.version(this))) {
+        if (content != null) {
             rebuild();
         }
         GooglePhoto.refresh(this, new Runnable() {
@@ -53,9 +38,6 @@ public class SettingsActivity extends Activity {
             }
         });
     }
-
-    /** The theme this screen was drawn with, so a change can rebuild it. */
-    private int paintedTheme;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -115,10 +97,8 @@ public class SettingsActivity extends Activity {
 
     private void rebuild() {
         content.removeAllViews();
-        paintedProfile = Profiles.version(this);
         addProfileSection();
         addAppearanceSection();
-        addBrowserSection();
         addToolsSection();
         addPlaybackSection();
         addSecuritySection();
@@ -164,73 +144,6 @@ public class SettingsActivity extends Activity {
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
     }
 
-    /** Title and subtitle on the left, the switch on the right, the whole row toggles it. */
-    private View switchRow(String title, String subtitle, boolean checked, boolean enabled,
-                           CompoundButton.OnCheckedChangeListener listener) {
-        LinearLayout row = new LinearLayout(this);
-        row.setOrientation(LinearLayout.HORIZONTAL);
-        row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setPadding(Ui.dp(this, 16), Ui.dp(this, 11), Ui.dp(this, 10), Ui.dp(this, 11));
-
-        LinearLayout block = new LinearLayout(this);
-        block.setOrientation(LinearLayout.VERTICAL);
-        block.addView(Ui.label(this, title, 14f, Ui.TEXT, false));
-        if (subtitle != null) {
-            TextView sub = Ui.label(this, subtitle, 11f, Ui.TEXT_DIM, false);
-            sub.setPadding(0, Ui.dp(this, 3), 0, 0);
-            block.addView(sub);
-        }
-        row.addView(block, new LinearLayout.LayoutParams(0,
-                ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-
-        final Switch toggle = new Switch(this);
-        toggle.setShowText(false);
-        Ui.styleSwitch(toggle);
-        toggle.setChecked(checked);
-        toggle.setEnabled(enabled);
-        toggle.setOnCheckedChangeListener(listener);
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        lp.leftMargin = Ui.dp(this, 8);
-        row.addView(toggle, lp);
-
-        if (!enabled) {
-            block.setAlpha(0.45f);
-            toggle.setAlpha(0.35f);
-            return row;
-        }
-        row.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                toggle.setChecked(!toggle.isChecked());
-            }
-        });
-        row.setClickable(true);
-        return row;
-    }
-
-    /** A link row with smaller text, for long labels that must stay quiet in the list. */
-    private View linkRowSmall(String title, String subtitle, View.OnClickListener listener) {
-        LinearLayout row = new LinearLayout(this);
-        row.setOrientation(LinearLayout.HORIZONTAL);
-        row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setPadding(Ui.dp(this, 16), Ui.dp(this, 10), Ui.dp(this, 14), Ui.dp(this, 10));
-        LinearLayout block = new LinearLayout(this);
-        block.setOrientation(LinearLayout.VERTICAL);
-        block.addView(Ui.label(this, title, 12.5f, Ui.TEXT, false));
-        if (subtitle != null) {
-            TextView sub = Ui.label(this, subtitle, 10f, Ui.TEXT_DIM, false);
-            sub.setPadding(0, Ui.dp(this, 2), 0, 0);
-            block.addView(sub);
-        }
-        row.addView(block, new LinearLayout.LayoutParams(0,
-                ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        row.addView(Ui.label(this, R.string.lbl_sym_203a, 16f, Ui.TEXT_DIM, false));
-        row.setOnClickListener(listener);
-        row.setClickable(true);
-        return row;
-    }
-
     private View linkRow(String title, String subtitle, View.OnClickListener listener) {
         LinearLayout row = rowWithText(title, subtitle);
         TextView arrow = Ui.label(this, R.string.lbl_sym_203a, 20f, Ui.TEXT_DIM, false);
@@ -262,7 +175,6 @@ public class SettingsActivity extends Activity {
                 ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         return row;
     }
-
 
     @Override
     protected void onStop() {
@@ -347,27 +259,12 @@ public class SettingsActivity extends Activity {
     private void addAppearanceSection() {
         section("Appearance");
         LinearLayout card = card();
-        row(card, linkRow("Theme manager",
+        row(card, ManagerUi.managerRow(this, ManagerUi.THEME, "Theme manager",
                 Themes.name(Themes.current(this)) + " is in use",
                 new View.OnClickListener() {
                     @Override
                     public void onClick(View v) {
                         startActivity(new Intent(SettingsActivity.this, ThemesActivity.class));
-                    }
-                }));
-    }
-
-
-    private void addBrowserSection() {
-        section("Browser");
-        LinearLayout card = card();
-        row(card, switchRow("Full screen status bar",
-                "No band over the page, which runs to the very top",
-                Extras.fullScreenBar(this), true,
-                new CompoundButton.OnCheckedChangeListener() {
-                    @Override
-                    public void onCheckedChanged(CompoundButton buttonView, boolean isChecked) {
-                        Extras.setFullScreenBar(SettingsActivity.this, isChecked);
                     }
                 }));
     }
@@ -379,8 +276,8 @@ public class SettingsActivity extends Activity {
     private void addToolsSection() {
         section("Tools");
         LinearLayout card = card();
-        row(card, linkRow("Tool manager", "Private DNS & VPN, ads & trackers, extensions, "
-                        + "userscripts, tools and the offline toolbox, each in its own window",
+        row(card, ManagerUi.managerRow(this, ManagerUi.TOOLS, "Tool manager",
+                "Private DNS & VPN, ads & trackers, extensions, userscripts, tools and the offline toolbox",
                 new View.OnClickListener() {
                     @Override
                     public void onClick(View v) {
@@ -393,89 +290,15 @@ public class SettingsActivity extends Activity {
     private void addPlaybackSection() {
         section("Playback");
         LinearLayout card = card();
-        boolean pipAvailable = android.os.Build.VERSION.SDK_INT >= 26;
-        row(card, switchRow("Picture-in-picture",
-                pipAvailable
-                        ? "Leaving the app shrinks the playing video into a floating window"
-                        : "Needs Android 8 or newer",
-                Extras.pipEnabled(this), pipAvailable,
-                new CompoundButton.OnCheckedChangeListener() {
+        row(card, ManagerUi.managerRow(this, ManagerUi.PLAYBACK, "Playback manager",
+                "Picture-in-picture, notifications, PiP settings and full screen status bar",
+                new View.OnClickListener() {
                     @Override
-                    public void onCheckedChanged(CompoundButton buttonView, boolean isChecked) {
-                        Extras.setPipEnabled(SettingsActivity.this, isChecked);
+                    public void onClick(View v) {
+                        startActivity(new Intent(SettingsActivity.this,
+                                PlaybackManagerActivity.class));
                     }
                 }));
-
-        row(card, switchRow("Allow notifications",
-                "Keeps the page playing off screen, with play and pause in the shade",
-                Extras.backgroundPlayback(this), true,
-                new CompoundButton.OnCheckedChangeListener() {
-                    @Override
-                    public void onCheckedChanged(CompoundButton buttonView, boolean isChecked) {
-                        if (!isChecked) {
-                            // Only Android can revoke a permission, so off hands over to it.
-                            Extras.setBackgroundPlayback(SettingsActivity.this, false);
-                            openNotificationSettings();
-                        } else if (Extras.notificationsAllowed(SettingsActivity.this)) {
-                            Extras.setBackgroundPlayback(SettingsActivity.this, true);
-                        } else {
-                            requestPermissions(
-                                    new String[]{"android.permission.POST_NOTIFICATIONS"},
-                                    2001);
-                        }
-                        rebuild();
-                    }
-                }));
-        notifBlockedShown = notificationsBlocked();
-
-        if (pipAvailable) {
-            row(card, linkRow("Picture-in-picture settings",
-                    "The system screen, if floating video is blocked for this app",
-                    new View.OnClickListener() {
-                        @Override
-                        public void onClick(View v) {
-                            try {
-                                startActivity(new Intent(
-                                        "android.settings.PICTURE_IN_PICTURE_SETTINGS",
-                                        Uri.parse("package:" + getPackageName())));
-                            } catch (Exception ignored) {
-                            }
-                        }
-                    }));
-        }
-    }
-
-    private boolean notificationsBlocked() {
-        return android.os.Build.VERSION.SDK_INT >= 33
-                && checkSelfPermission("android.permission.POST_NOTIFICATIONS")
-                        != android.content.pm.PackageManager.PERMISSION_GRANTED;
-    }
-
-    private void openNotificationSettings() {
-        try {
-            Intent intent = new Intent("android.settings.APP_NOTIFICATION_SETTINGS");
-            intent.putExtra("android.provider.extra.APP_PACKAGE", getPackageName());
-            startActivity(intent);
-        } catch (Exception ignored) {
-        }
-    }
-
-    @Override
-    public void onRequestPermissionsResult(int requestCode, String[] permissions,
-                                           int[] grantResults) {
-        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
-        if (requestCode != 2001) {
-            return;
-        }
-        if (notificationsBlocked()) {
-            Toast.makeText(this, "Notifications stay off; the system switch opens next",
-                    Toast.LENGTH_LONG).show();
-            openNotificationSettings();
-        } else {
-            Extras.setBackgroundPlayback(this, true);
-            Toast.makeText(this, "Notifications are allowed", Toast.LENGTH_SHORT).show();
-        }
-        rebuild();
     }
 
     private void addBackupSection() {
@@ -500,7 +323,8 @@ public class SettingsActivity extends Activity {
         String subtitle = active > 0
                 ? active + (active == 1 ? " file downloading" : " files downloading")
                 : "Saved to " + Downloads.folderLabel(this);
-        row(card, linkRow("Download manager", subtitle,
+        row(card, ManagerUi.managerRow(this, ManagerUi.DOWNLOADS, "Download manager",
+                subtitle,
                 new View.OnClickListener() {
                     @Override
                     public void onClick(View v) {
@@ -508,7 +332,7 @@ public class SettingsActivity extends Activity {
                                 DownloadsActivity.class));
                     }
                 }));
-        row(card, linkRowSmall("Wi-Fi file transfer",
+        row(card, ManagerUi.managerRow(this, ManagerUi.WIFI, "Wi-Fi file transfer",
                 "Encrypted transfer on this Wi-Fi; off by default, turn it on inside",
                 new View.OnClickListener() {
                     @Override
@@ -517,16 +341,6 @@ public class SettingsActivity extends Activity {
                                 WifiShareActivity.class));
                     }
                 }));
-    }
-
-    /** Reads a whole number typed by the user; -1 means it is not a number. */
-    private static int parseWhole(String value) {
-        try {
-            int parsed = Integer.parseInt(value == null ? "" : value.trim());
-            return parsed < 0 ? -1 : parsed;
-        } catch (NumberFormatException e) {
-            return -1;
-        }
     }
 
     private void addStorageSection() {
@@ -546,204 +360,47 @@ public class SettingsActivity extends Activity {
         section("Updates");
         LinearLayout card = card();
         final String newer = AppUpdater.availableVersion(this);
-        row(card, linkRow(Brand.appName(this) + " " + AppUpdater.currentVersion(this),
-                AppUpdater.buildName(this) + (newer.length() > 0
-                        ? " \u00b7 New version " + newer + " is available - tap to update"
-                        : " \u00b7 Up to date"),
+        row(card, ManagerUi.managerRow(this, ManagerUi.UPDATES, "Update manager",
+                Brand.appName(this) + " " + AppUpdater.currentVersion(this) + " \u00b7 "
+                        + AppUpdater.buildName(this) + (newer.length() > 0
+                                ? " \u00b7 New version " + newer + " is available"
+                                : " \u00b7 Up to date"),
                 new View.OnClickListener() {
                     @Override
                     public void onClick(View v) {
-                        AppUpdater.check(SettingsActivity.this, false,
-                                new AppUpdater.Listener() {
-                                    @Override
-                                    public void onResult(String message) {
-                                        rebuild();
-                                    }
-                                });
-                    }
-                }));
-        row(card, switchRow("Install updates automatically",
-                "Downloads the new APK and opens the Android installer",
-                AppUpdater.autoUpdate(this), true,
-                new CompoundButton.OnCheckedChangeListener() {
-                    @Override
-                    public void onCheckedChanged(CompoundButton buttonView, boolean isChecked) {
-                        AppUpdater.setAutoUpdate(SettingsActivity.this, isChecked);
-                        if (isChecked) {
-                            AppUpdater.check(SettingsActivity.this, false, null);
-                        }
-                    }
-                }));
-
-        row(card, linkRow("Check for updates",
-                AppUpdater.buildName(this) + " \u00b7 " + Brand.appName(this) + " "
-                        + AppUpdater.currentVersion(this) + " \u00b7 "
-                        + AppUpdater.lastCheckedLabel(this),
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        AppUpdater.check(SettingsActivity.this, false,
-                                new AppUpdater.Listener() {
-                                    @Override
-                                    public void onResult(String message) {
-                                        rebuild();
-                                    }
-                                });
-                    }
-                }));
-
-        row(card, linkRow("Installs from this app",
-                AppUpdater.canInstall(this)
-                        ? "Allowed by Android"
-                        : "Blocked; tap to allow the update installer",
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        AppUpdater.openInstallPermission(SettingsActivity.this);
+                        startActivity(new Intent(SettingsActivity.this,
+                                UpdateManagerActivity.class));
                     }
                 }));
     }
 
-    /**
-     * The app's own lock, in one place: what is switched on, the method in use, and
-     * the two ways to set it. Every line says what is true now, never what could be.
-     */
-        /**
-     * The app's own lock, in one place: what is switched on, the method in use, and
-     * the two ways to set it. Every line says what is true now, never what could be.
-     */
     private void addSecuritySection() {
         section("App security");
         LinearLayout card = card();
         boolean locked = Security.enabled(this);
-        row(card, lockRow("App lock",
+        row(card, ManagerUi.managerRow(this, ManagerUi.SECURITY, "App security manager",
                 locked ? Security.methodName(this) + ", asked again after "
-                        + Security.delayName(this).toLowerCase(Locale.US)
-                        : "Off - the app opens straight to the directory",
-                locked));
-        // The two ways in are only ever made while the lock is being turned on, so a
-        // line with no method behind it is not a lock at all: the pill stays "Off".
-        boolean pinInUse = locked && (Security.method(this) == Security.PIN
-                || Security.method(this) == Security.FINGERPRINT_PIN);
-        boolean patternInUse = locked && (Security.method(this) == Security.PATTERN
-                || Security.method(this) == Security.FINGERPRINT_PATTERN);
-        row(card, securityRow("Pattern lock",
-                Security.hasPattern(this)
-                        ? (patternInUse ? "Drawn when the app opens"
-                                : "Saved, not the lock in use")
-                        : "Off - a pattern is made when the lock is turned on",
-                patternInUse));
-        row(card, securityRow("PIN protection",
-                Security.hasPin(this)
-                        ? (pinInUse ? "Asked, " + Security.pinLength(this) + " digits"
-                                : "Saved, not the lock in use")
-                        : "Off - a PIN is made when the lock is turned on",
-                pinInUse));
-        row(card, securityRow("Fingerprint",
-                Biometrics.supported(this)
-                        ? (Biometrics.inUse(this)
-                                ? "The phone's own sheet, with "
-                                        + (Security.hasPattern(this) ? "the pattern"
-                                                : "the PIN") + " as the way back"
-                                : "Available, not in use")
-                        : Biometrics.reason(this),
-                Security.usesFingerprint(this)));
-        row(card, linkRow("Lock settings",
-                "Turning it on, the wait before the lock, the recovery code",
+                        + Security.delayName(this).toLowerCase(java.util.Locale.US)
+                        : "Off - app lock, PIN, pattern and fingerprint",
                 new View.OnClickListener() {
                     @Override
                     public void onClick(View v) {
-                        startActivity(new Intent(SettingsActivity.this, AppLockActivity.class));
+                        startActivity(new Intent(SettingsActivity.this,
+                                SecurityManagerActivity.class));
                     }
                 }));
-    }
-    /**
-     * The one switch of the section. It does not flip here - the lock screen picks the
-     * method and confirms it - so the row opens the lock screen and the switch shows
-     * what is true now.
-     */
-    private View lockRow(String title, String subtitle, boolean on) {
-        LinearLayout line = rowWithText(title, subtitle);
-        Switch toggle = new Switch(this);
-        toggle.setShowText(false);
-        Ui.styleSwitch(toggle);
-        toggle.setChecked(on);
-        toggle.setClickable(false);
-        toggle.setFocusable(false);
-        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        params.leftMargin = Ui.dp(this, 10);
-        line.addView(toggle, params);
-        line.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                startActivity(new Intent(SettingsActivity.this, AppLockActivity.class));
-            }
-        });
-        return line;
-    }
-
-    /** A row whose state sits on the right as a pill, and that opens the lock screen. */
-    private View securityRow(String title, String subtitle, boolean on) {
-        LinearLayout line = rowWithText(title, subtitle);
-        TextView pill = Ui.label(this, on ? "On" : "Off", 10.5f,
-                on ? Ui.ON_ACCENT : Ui.TEXT_DIM, true);
-        pill.setGravity(Gravity.CENTER);
-        pill.setPadding(Ui.dp(this, 10), Ui.dp(this, 4), Ui.dp(this, 10), Ui.dp(this, 4));
-        pill.setBackground(Ui.rounded(this, on ? Ui.ACCENT : Ui.SURFACE_ALT,
-                on ? Ui.ACCENT : Ui.STROKE, 9f));
-        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        params.leftMargin = Ui.dp(this, 10);
-        params.rightMargin = Ui.dp(this, 4);
-        line.addView(pill, params);
-        line.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                startActivity(new Intent(SettingsActivity.this, AppLockActivity.class));
-            }
-        });
-        return line;
     }
 
     private void addPrivacySection() {
         section("Privacy");
         LinearLayout card = card();
-        row(card, switchRow("Block screenshots",
-                "Browser, players and the toolbox hide their content from screenshots and recent apps",
-                Extras.secureScreens(this), true,
-                new CompoundButton.OnCheckedChangeListener() {
-                    @Override
-                    public void onCheckedChanged(CompoundButton buttonView, boolean isChecked) {
-                        Extras.setSecureScreens(SettingsActivity.this, isChecked);
-                    }
-                }));
-        row(card, switchRow("All files access",
-                "Opt-in: lets the Files screens browse every folder. Off means Android's system folder picker is used instead",
-                Extras.allFilesEnabled(this), true,
-                new CompoundButton.OnCheckedChangeListener() {
-                    @Override
-                    public void onCheckedChanged(CompoundButton buttonView, boolean isChecked) {
-                        Extras.setAllFilesEnabled(SettingsActivity.this, isChecked);
-                        if (isChecked) {
-                            AllFiles.ask(SettingsActivity.this);
-                        }
-                    }
-                }));
-        row(card, linkRow("Clear cookies and site data",
-                "Signs you out everywhere; the directory and its settings stay",
+        row(card, ManagerUi.managerRow(this, ManagerUi.PRIVACY, "Privacy manager",
+                "Block screenshots, all files access, clear cookies and reset app settings",
                 new View.OnClickListener() {
                     @Override
                     public void onClick(View v) {
-                        confirmClearData();
-                    }
-                }));
-        row(card, linkRow("Reset app settings",
-                "Every switch and custom rule goes back to its default",
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        confirmReset();
+                        startActivity(new Intent(SettingsActivity.this,
+                                PrivacyManagerActivity.class));
                     }
                 }));
     }
@@ -789,72 +446,5 @@ public class SettingsActivity extends Activity {
         Intent intent = new Intent(this, BrowserActivity.class);
         intent.putExtra(BrowserActivity.EXTRA_URL, url);
         startActivity(intent);
-    }
-
-    private void confirmClearData() {
-        Pop.of(this)
-                .heading("Clear cookies and site data")
-                .body("Every site signs out and forgets its settings. The directory, your "
-                        + "NSFW choice and your extensions are not touched.")
-                .action("Clear", Ui.RED, new Runnable() {
-                    @Override
-                    public void run() {
-                        clearSiteData();
-                    }
-                })
-                .action("Cancel", Ui.TEXT_DIM, null)
-                .show();
-    }
-
-    @SuppressWarnings("deprecation")
-    private void clearSiteData() {
-        CookieManager cookies = CookieManager.getInstance();
-        cookies.removeAllCookies(null);
-        cookies.flush();
-        WebStorage.getInstance().deleteAllData();
-        WebViewDatabase database = WebViewDatabase.getInstance(this);
-        database.clearFormData();
-        database.clearHttpAuthUsernamePassword();
-        deleteTree(getCacheDir());
-        Toast.makeText(this, "Cookies and site data cleared", Toast.LENGTH_SHORT).show();
-    }
-
-    private void confirmReset() {
-        Pop.of(this)
-                .heading("Reset app settings")
-                .body("Userscripts are kept as files; every switch and custom rule goes "
-                        + "back to its default.")
-                .action("Reset", Ui.RED, new Runnable() {
-                    @Override
-                    public void run() {
-                        WarpVpn.stop(SettingsActivity.this);
-                        DnsVpnService.stop(SettingsActivity.this);
-                        Extras.prefs(SettingsActivity.this).edit().clear().apply();
-                        Blocker.warmUp(getApplicationContext());
-                        rebuild();
-                        Toast.makeText(SettingsActivity.this, "Settings reset",
-                                Toast.LENGTH_SHORT).show();
-                    }
-                })
-                .action("Cancel", Ui.TEXT_DIM, null)
-                .show();
-    }
-
-    private int deleteTree(File file) {
-        if (file == null || !file.exists()) {
-            return 0;
-        }
-        if (file.isFile()) {
-            return file.delete() ? 1 : 0;
-        }
-        File[] children = file.listFiles();
-        int removed = 0;
-        if (children != null) {
-            for (File child : children) {
-                removed += deleteTree(child);
-            }
-        }
-        file.delete();
-        return removed;
     }
 }

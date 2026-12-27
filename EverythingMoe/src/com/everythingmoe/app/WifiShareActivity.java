@@ -83,32 +83,22 @@ public class WifiShareActivity extends Activity {
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setBackground(Ui.background(this));
-        root.setPadding(Ui.dp(this, 18), Ui.dp(this, 14), Ui.dp(this, 18), Ui.dp(this, 18));
-
-        LinearLayout head = new LinearLayout(this);
-        head.setOrientation(LinearLayout.HORIZONTAL);
-        head.setGravity(Gravity.CENTER_VERTICAL);
-        TextView back = Ui.label(this, R.string.lbl_sym_2190, 22f, Ui.TEXT, true);
-        back.setPadding(0, Ui.dp(this, 2), Ui.dp(this, 14), Ui.dp(this, 2));
-        back.setContentDescription("Back");
-        back.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                finish();
-            }
-        });
-        head.addView(back);
-        head.addView(Ui.label(this, R.string.lbl_wi_fi_file_transfer, 16f, Ui.TEXT, true),
-                new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        root.addView(head, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT));
+        root.addView(ManagerUi.header(this, ManagerUi.WIFI,
+                getString(R.string.lbl_wi_fi_file_transfer),
+                "Encrypted transfer on this Wi-Fi", new Runnable() {
+                    @Override
+                    public void run() {
+                        finish();
+                    }
+                }));
 
         ScrollView scroll = new ScrollView(this);
-        scroll.setFillViewport(true);
+        scroll.setClipToPadding(false);
         LinearLayout body = new LinearLayout(this);
         body.setOrientation(LinearLayout.VERTICAL);
-        body.setPadding(0, Ui.dp(this, 10), 0, Ui.dp(this, 14));
-        scroll.addView(body);
+        body.setPadding(Ui.dp(this, 16), Ui.dp(this, 4), Ui.dp(this, 16), Ui.dp(this, 28));
+        scroll.addView(body, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT));
         root.addView(scroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                 0, 1f));
         setContentView(root);
@@ -129,9 +119,9 @@ public class WifiShareActivity extends Activity {
         switchLine.setGravity(Gravity.CENTER_VERTICAL);
         LinearLayout texts = new LinearLayout(this);
         texts.setOrientation(LinearLayout.VERTICAL);
-        texts.addView(small("Turn on file transfer", 12.5f, Ui.TEXT, true));
+        texts.addView(small("Turn on file transfer", 15f, Ui.TEXT, true));
         TextView sub = small("Off by default; starts only on the connected Wi-Fi",
-                10.5f, Ui.TEXT_DIM, false);
+                11f, Ui.TEXT_DIM, false);
         sub.setPadding(0, Ui.dp(this, 2), 0, 0);
         texts.addView(sub);
         switchLine.addView(texts, new LinearLayout.LayoutParams(0,
@@ -215,7 +205,7 @@ public class WifiShareActivity extends Activity {
         card.addView(address);
 
         LinearLayout send = card(body);
-        send.addView(small("Send from this phone", 12.5f, Ui.TEXT, true));
+        send.addView(small("Send from this phone", 15f, Ui.TEXT, true));
         TextView sendHint = small("Pick files or a whole folder; they appear on the web page for the other device to download.",
                 10.5f, Ui.TEXT_DIM, false);
         sendHint.setPadding(0, Ui.dp(this, 3), 0, Ui.dp(this, 8));
@@ -291,7 +281,7 @@ public class WifiShareActivity extends Activity {
         send.addView(fullLine);
 
         LinearLayout notice = card(body);
-        notice.addView(Ui.label(this, R.string.lbl_how_it_works, 12.5f, Ui.TEXT, true));
+        notice.addView(Ui.label(this, R.string.lbl_how_it_works, 15f, Ui.TEXT, true));
         TextView note = small("The page runs only while this switch is on and only on this Wi-Fi. It uses HTTPS with its own certificate and a one-time link, so the browser shows a privacy warning before the first open. Files picked here wait in the Outgoing folder.",
                 11f, Ui.TEXT_DIM, false);
         note.setPadding(0, Ui.dp(this, 4), 0, 0);
@@ -313,11 +303,11 @@ public class WifiShareActivity extends Activity {
     private LinearLayout card(LinearLayout body) {
         LinearLayout card = new LinearLayout(this);
         card.setOrientation(LinearLayout.VERTICAL);
-        card.setBackground(Ui.rounded(this, Ui.SURFACE, Ui.STROKE, 14f));
-        card.setPadding(Ui.dp(this, 14), Ui.dp(this, 12), Ui.dp(this, 14), Ui.dp(this, 14));
+        card.setBackground(Ui.rounded(this, Ui.SURFACE, Ui.STROKE, 16f));
+        card.setPadding(Ui.dp(this, 16), Ui.dp(this, 14), Ui.dp(this, 16), Ui.dp(this, 14));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        lp.bottomMargin = Ui.dp(this, 12);
+        lp.bottomMargin = Ui.dp(this, 16);
         body.addView(card, lp);
         return card;
     }

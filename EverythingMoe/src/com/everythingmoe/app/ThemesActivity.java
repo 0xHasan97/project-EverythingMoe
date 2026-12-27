@@ -29,28 +29,14 @@ public class ThemesActivity extends Activity {
         root.setOrientation(LinearLayout.VERTICAL);
         root.setBackground(Ui.background(this));
 
-        LinearLayout bar = new LinearLayout(this);
-        bar.setOrientation(LinearLayout.HORIZONTAL);
-        bar.setGravity(Gravity.CENTER_VERTICAL);
-        bar.setPadding(Ui.dp(this, 8), Ui.dp(this, 8), Ui.dp(this, 16), Ui.dp(this, 8));
-
-        TextView back = Ui.label(this, R.string.lbl_sym_2190, 22f, Ui.TEXT, false);
-        back.setPadding(Ui.dp(this, 10), Ui.dp(this, 4), Ui.dp(this, 14), Ui.dp(this, 4));
-        back.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                finish();
-            }
-        });
-        bar.addView(back);
-
-        LinearLayout titles = new LinearLayout(this);
-        titles.setOrientation(LinearLayout.VERTICAL);
-        titles.addView(Ui.label(this, R.string.lbl_theme_manager, 20f, Ui.TEXT, true));
-        titles.addView(Ui.label(this, R.string.lbl_the_colours_of_every, 11f, Ui.TEXT_DIM, false));
-        bar.addView(titles);
-
-        root.addView(bar);
+        root.addView(ManagerUi.header(this, ManagerUi.THEME,
+                getString(R.string.lbl_theme_manager),
+                getString(R.string.lbl_the_colours_of_every), new Runnable() {
+                    @Override
+                    public void run() {
+                        finish();
+                    }
+                }));
 
         ScrollView scroll = new ScrollView(this);
         scroll.setClipToPadding(false);

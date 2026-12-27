@@ -610,12 +610,26 @@ Assert-True ($wifiShareText -notmatch 'MAX_IMPORT_FILES' -and $wifiShareText -no
 Assert-True ($wifiShareText -match 'Intent\.ACTION_VIEW' -and $wifiShareText -match 'Open in browser' -and $wifiShareText -match 'Proceed / Visit this site once') "the HTTPS address opens in the browser in one tap and explains the warning"
 $extrasShare = Get-Content (Join-Path $app "Extras.java") -Raw
 Assert-True ($extrasShare -match 'wifiShareOn' -and $extrasShare -match 'wifiShareFull') "Extras stores the Wi-Fi transfer switches"
-Assert-True ((Get-Content (Join-Path $app "SettingsActivity.java") -Raw) -match 'linkRowSmall\("Wi-Fi file transfer"' -and (Get-Content (Join-Path $app "SettingsActivity.java") -Raw) -match 'private View linkRowSmall') "Settings shows the Wi-Fi file transfer row in smaller text"
+$settingsMgr = Get-Content (Join-Path $app "SettingsActivity.java") -Raw
+Assert-True ($settingsMgr -match 'ManagerUi\.managerRow\(this, ManagerUi\.WIFI, "Wi-Fi file transfer"' -and $settingsMgr -match 'ManagerUi\.managerRow\(this, ManagerUi\.DOWNLOADS, "Download manager"') "Settings shows Wi-Fi file transfer with the same manager row as Download manager"
 
 $dlOptions = Get-Content (Join-Path $app "DownloadsActivity.java") -Raw
 $settingsNow = Get-Content (Join-Path $app "SettingsActivity.java") -Raw
 Assert-True ($dlOptions -match 'addDownloadOptions\(page\)' -and $dlOptions -match 'Download on Wi-Fi only' -and $dlOptions -match 'Torrent download limit' -and $dlOptions -match 'Torrent upload limit' -and $dlOptions -match 'Seed after download' -and $dlOptions -match 'Extras\.setWifiOnly\(DownloadsActivity\.this, on\)' -and $dlOptions -match 'Extras\.setTorrentDownLimit\(' -and $dlOptions -match 'Extras\.setTorrentUpLimit\(' -and $dlOptions -match 'Extras\.setTorrentSeedMinutes\(') "Download manager screen holds Wi-Fi only, torrent limits and seed options"
-Assert-True ($settingsNow -notmatch 'Download on Wi-Fi only' -and $settingsNow -notmatch 'Torrent download limit' -and $settingsNow -notmatch 'Torrent upload limit' -and $settingsNow -notmatch 'Seed after download' -and $settingsNow -match 'linkRow\("Download manager"' -and $settingsNow -match 'linkRowSmall\("Wi-Fi file transfer"') "Settings Downloads section keeps only the two links"
+Assert-True ($settingsNow -notmatch 'Download on Wi-Fi only' -and $settingsNow -notmatch 'Torrent download limit' -and $settingsNow -notmatch 'Torrent upload limit' -and $settingsNow -notmatch 'Seed after download' -and $settingsNow -match 'ManagerUi\.managerRow\(this, ManagerUi\.DOWNLOADS, "Download manager"' -and $settingsNow -match 'ManagerUi\.managerRow\(this, ManagerUi\.WIFI, "Wi-Fi file transfer"') "Settings Downloads section keeps only the two manager links"
+Assert-True ($settingsNow -notmatch 'section\("Browser"\)' -and $settingsNow -notmatch 'Extras\.setFullScreenBar' -and $settingsNow -notmatch 'Extras\.setPipEnabled' -and $settingsNow -match 'ManagerUi\.managerRow\(this, ManagerUi\.PLAYBACK, "Playback manager"' -and $settingsNow -match 'ManagerUi\.managerRow\(this, ManagerUi\.UPDATES, "Update manager"' -and $settingsNow -match 'ManagerUi\.managerRow\(this, ManagerUi\.PRIVACY, "Privacy manager"' -and $settingsNow -match 'ManagerUi\.managerRow\(this, ManagerUi\.SECURITY, "App security manager"') "Settings removes Browser and opens the four new manager windows"
+$playbackMgr = Get-Content (Join-Path $app "PlaybackManagerActivity.java") -Raw
+Assert-True ($playbackMgr -match 'Picture-in-picture' -and $playbackMgr -match 'Allow notifications' -and $playbackMgr -match 'Picture-in-picture settings' -and $playbackMgr -match 'Full screen status bar') "Playback manager holds PiP, notifications, PiP settings and the full screen status bar"
+$updateMgr = Get-Content (Join-Path $app "UpdateManagerActivity.java") -Raw
+Assert-True ($updateMgr -match 'Install updates automatically' -and $updateMgr -match 'Check for updates' -and $updateMgr -match 'Installs from this app' -and ([regex]::Matches($updateMgr, 'AppUpdater\.check\(')).Count -eq 2) "Update manager has automatic updates, one update check and installer access"
+$privacyMgr = Get-Content (Join-Path $app "PrivacyManagerActivity.java") -Raw
+Assert-True ($privacyMgr -match 'Block screenshots' -and $privacyMgr -match 'All files access' -and $privacyMgr -match 'Clear cookies and site data' -and $privacyMgr -match 'Reset app settings') "Privacy manager holds screenshots, all files, cookies and reset"
+$securityMgr = Get-Content (Join-Path $app "SecurityManagerActivity.java") -Raw
+Assert-True ($securityMgr -match 'App lock' -and $securityMgr -match 'Pattern lock' -and $securityMgr -match 'PIN protection' -and $securityMgr -match 'Fingerprint' -and $securityMgr -match 'Lock settings') "App security manager holds the app security functions"
+$managerUi = Get-Content (Join-Path $app "ManagerUi.java") -Raw
+Assert-True ($managerUi -match 'managerName_' -and $managerUi -match 'Rename manager' -and $managerUi -match 'static String icon\(' -and $managerUi -match 'static View header\(') "Managers have unique icons and editable names"
+$wifiHeader = Get-Content (Join-Path $app "WifiShareActivity.java") -Raw
+Assert-True ($wifiHeader -match 'ManagerUi\.header\(this, ManagerUi\.WIFI' -and $wifiHeader -match 'body\.setPadding\(Ui\.dp\(this, 16\)') "Wi-Fi file transfer uses the same header and margins as the other managers"
 
 if ($failed -gt 0) {
     Write-Host "$failed check(s) failed" -ForegroundColor Red
