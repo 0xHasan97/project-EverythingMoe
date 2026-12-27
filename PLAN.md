@@ -1,7 +1,7 @@
-# EverythingMoe — open plan (2026-12-26, at v1.193)
+# EverythingMoe — open plan (2026-12-27, at v1.197)
 
-This file lists only what is still open. Earlier audit and toy blocks are shipped or merged,
-so those parts were removed.
+This file lists only what is still open. The full audit of both flavors done at v1.197 is
+recorded below with the findings that still need work; items fixed in v1.197 were removed.
 No Gradle: builds use `build.ps1`, checks use `check.ps1`, tests use `run-tests.ps1`.
 
 ## 0. Fixed rule — do not change the storage layer again
@@ -13,76 +13,111 @@ No Gradle: builds use `build.ps1`, checks use `check.ps1`, tests use `run-tests.
   Do not add SAF tree pickers, SAF document listing, or SAF archive extract.
 - This rule holds for every release.
 
-## 1. Shipped areas (for reference)
+## 1. Open security and privacy findings
 
-- Bench steps 2, 3, 4, 6, 7: off-thread scans, adapters and paging, R8 tightening, catalog
-  health, reader mode, tab restore, PDF and image batch actions, widget, share target,
-  per-ABI split and App Bundle CI.
-- Built-in Office for `.txt`, `.docx`, `.xlsx`, `.pptx`: `Office.java` reads and saves all
-  three, `OfficeView.java` shows styled Word paragraphs, slide cards and sheet grids, and
-  `.txt` loads in full (up to 16 MB). `NewDocs.java` creates all four plus `.pdf`.
-  Still open: Word tables/images/lists/page layout, Excel formulas/charts/cell formatting and
-  column widths, PowerPoint images/layouts/shapes/add-remove slides/presentation view.
+- **Wi-Fi transfer certificate**: `WifiShareActivity` still serves TLS from the static
+  `assets/wifishare.p12` with its password in the APK. The private key is extractable, so any
+  copy of the app can impersonate the endpoint; every client also sees a self-signed warning.
+  Generate a per-session key/certificate (or pin the session token in the client flow).
+- **Main browser WebView content access**: `BrowserActivity` keeps
+  `setAllowContentAccess(true)` for file-input compatibility. Test turning it off without
+  breaking uploads; popup and toolbox WebViews already disable it.
+- **Password KDFs**: app lock and backups still use PBKDF2-HMAC-SHA1 (120,000 and 150,000
+  rounds). Prefer PBKDF2-HMAC-SHA256 where the platform supports it, with a versioned hash
+  and migration on successful unlock/open; backups need a format version bump.
+- **Google Connect WebView**: `GoogleConnectActivity` loads Google pages with third-party
+  cookies and no host restriction in its `WebViewClient`. Limit navigation to Google hosts
+  and open other links in the browser instead of the sign-in WebView.
+- **Userscript bridge residual risk**: requests now reject private/reserved hosts, check
+  every redirect and cap methods, headers and body. DNS is resolved again when the socket
+  opens (strict DNS-rebinding defense would pin the checked address), and any page that
+  holds the bridge token can make public cross-origin requests; review whether requests
+  should also follow the script's `@match`/`@connect` rules.
+- **README drift**: `README.md` still links the v1.181 release and describes old version
+  numbers and feature layout. Refresh it to match the current app.
 
-## 2. PDF toolbox — shipped in v1.192 and v1.193
+## 2. PDF toolbox — still open
 
-Entry points: Tools > Documents > **PDF toolbox** (no PDF needed to create one), and
-FileViewer menu > **PDF tools** for a PDF. Results are saved in `Download/EverythingMoe`.
-PDF objects are handled with PdfBox-Android 2.0.27.0 (`libs/pdfbox-android-2.0.27.0.aar`,
-assets merged by `build.ps1`, Apache 2.0). No BouncyCastle is bundled; only standard
-password protection is used.
+Entry points: Tools > Documents > **PDF toolbox** and FileViewer menu > **PDF tools**.
+PDF objects use PdfBox-Android 2.0.27.0; no BouncyCastle is bundled.
 
-- Rebuild/raster tools (`PdfToolsActivity`): rotate, compress, extract/split pages, remove
-  pages, organize pages, merge, page numbers, watermark, text note, signature.
-- Create PDF: Scan to PDF (choose page photos, grey/contrast cleanup, A4 pages), JPG to PDF,
-  Word to PDF, PowerPoint to PDF, Excel to PDF, HTML to PDF (title, text and line breaks;
-  scripts/styles removed, no web layout).
-- Optimize: Repair PDF (PdfBox rebuild with a raster fallback), Archive PDF (flattened
-  picture PDF with title metadata).
-- Convert from PDF: PDF to JPG (one JPG per page), Word (.docx), PowerPoint (.pptx, one
-  slide per page), Excel (.xlsx, rows from text), Markdown (.md), text (.txt).
-- Edit and forms: Crop pages (margins in percent), Add a text box (page, X/Y percent, size),
-  Fill PDF form (text, checkbox and choice fields, saved as a copy), Redact text (every
-  match blacked out, then rebuilt as pictures so the text is removed), Redact an area.
-- Security: Protect with password (AES-128), Unlock (remove password with the current one),
-  visual signature. Compare with another PDF saves a page-by-page text report (.txt).
-- Intelligence: Summarize (offline extractive, picks key sentences to a .txt), Translate
-  text (online: opens Google Translate in the browser with the first 4500 characters).
-
-Still open for PDF:
 - **OCR PDF**: no on-device OCR engine is bundled (no ML Kit/Tesseract). Scanned PDFs with no
   text layer say so in the convert/summary/compare tools.
 - **Strict PDF/A compliance**: Archive PDF is flattened but not validated PDF/A; a real
   PDF/A needs an embedded sRGB ICC profile, output intent and a validator.
-- **Digital certificate signing**: only the visual signature is shipped.
-- Conversions to Word/PowerPoint/Excel are text-only; they do not keep pictures, tables or
-  exact layout. HTML to PDF does not keep CSS layout. PDF with rotation is skipped by
-  Redact text (use Redact an area).
-- Cloud AI summarizer and on-device translation are not added; the summary is offline and
-  the translate tool hands off to the browser.
+- **Digital certificate signing**: only the visual signature is shipped; no PKCS#7 signing.
+- **Text-only conversions**: PDF to Word/PowerPoint/Excel keeps text only (no pictures,
+  tables or exact layout). HTML to PDF does not keep CSS layout; Word/PowerPoint/Excel to
+  PDF are basic text/table renderings.
+- **Redaction limits**: Redact text skips PDFs with page rotation (area redaction works).
+- **Large files**: several conversion paths build the document in memory; add streaming or
+  page-batch handling for very large PDFs if this becomes a problem.
+- **Cloud AI and translation**: no cloud summarizer; summary is offline extractive and
+  Translate opens Google Translate in the browser with the first 4500 characters instead of
+  translating in the app.
 
-## 3. Archives and My Files (v1.193)
+## 3. Office and documents — still open
 
-- Archives (`Archives.java`): password-protected 7z now opens with its password in list,
-  extract-one and extract-all; password-protected ZipCrypto ZIP asks for the password when
-  the archive is opened and shows a clear "wrong password" when it is wrong; damage and
-  checksum errors are mapped to the password prompt; AES ZIP and RAR5/unsupported methods
-  still show a clear message.
-- My Files home: extra space before the storage boxes, smaller All files / SD card boxes,
-  and a middle line showing total storage and free space above the storage bar.
-- Not verified on the phone in v1.193: all PDF toolbox tools (PdfBox text, forms, passwords,
-  compare, redaction), archive password changes, My Files storage box layout, earlier
-  v1.192 features (PDF remove/organize/pages/watermark, rich Office, picker and subtitle
-  multi-select).
+Built-in Office reads/saves `.txt`, `.docx`, `.xlsx` and `.pptx`; `NewDocs` creates those
+plus `.pdf`. Legacy binary `.doc`, `.xls` and `.ppt` are not supported.
 
-## 4. Notes
+- **Word**: tables, images, lists and page layout are not preserved; basic styled
+  paragraphs only.
+- **Excel**: formulas are not recalculated; charts, cell formatting and column widths are
+  not preserved.
+- **PowerPoint**: images, layouts, shapes, add/remove slides and a presentation view are not
+  included.
 
-- Do not embed Univer or quickLiquid (evaluated 2026-12-24): Univer free core has no XLSX/DOCX
-  import/export, quickLiquid is a web-only library. `Glass.java` covers the native blur switch.
-- Patchright and QUANT (evaluated 2026-12-24) are desktop tools; nothing from them runs in the app.
-- PLAN section 4.3: the token in the chat is broad; rotate it when it is no longer needed.
+## 4. Archives and files — still open
 
-## 5. Rules for every release
+- Password-protected 7z and ZipCrypto ZIP work; **AES ZIP** and **RAR5/unsupported methods**
+  still show a clear "cannot open" message. Needs an AES ZIP (WinZip AES) decoder and a
+  newer RAR5-capable backend.
+- Password-protected archives with unsupported compression inside still fail per entry;
+  add clearer per-entry errors when a mixed archive is partly readable.
+
+## 5. Full vs lite and release packaging
+
+- Full carries FFmpegKit and ships **arm64-v8a only**; lite carries Media3 only and ships
+  arm64-v8a + armeabi-v7a. Full therefore does not install on 32-bit ARM phones and neither
+  APK targets x86 emulators; decide whether to add armeabi-v7a full or x86 test builds.
+- The release workflow publishes the two universal APKs plus content packs. `build.ps1`
+  supports `-SplitAbi` and `-AppBundle`, but CI does not produce per-ABI APKs or an `.aab`;
+  add a Play/App Bundle job if that distribution is wanted.
+- CI smoke launches five screens on an x86_64 emulator with the lite build only; no
+  automated phone smoke for full FFmpeg playback or the PDF/Office screens.
+
+## 6. Phone verification backlog (RMX5003)
+
+- PDF toolbox: PdfBox text extraction, forms, password protect/unlock, compare, redaction,
+  rotate/organize/merge/split, repair/archive, scans and images to PDF.
+- Archive password changes and extract-all for ZipCrypto and 7z.
+- Rich Office viewing and editing; picker and subtitle multi-select.
+- Full-build FFmpeg playback (Dolby/DTS decode) and MP3 conversion.
+- v1.197 Player Settings notification prompt for background playback (the lock
+  cooldown was verified on the phone: persistence across force-stop and timed unlock).
+
+## 7. New possibilities / optional implementations
+
+- On-device OCR (ML Kit or a Tesseract pack) for PDF and image-to-text.
+- Strict PDF/A export with ICC profile + validator; certificate-based PDF signing with
+  BouncyCastle.
+- On-device translation (ML Kit) and an optional user-supplied cloud AI key for summaries.
+- AES ZIP and RAR5 decoding; multi-volume archive support.
+- Per-session Wi-Fi transfer certificate with a short pairing code instead of a bundled key.
+- PBKDF2-HMAC-SHA256 migration for lock hashes and backup files.
+- Per-ABI APKs and an `.aab` release artifact; full-build emulator smoke tests.
+- Automated dependency advisory check alongside the pinned SHA-256 library checks.
+
+## 8. Notes
+
+- Do not embed Univer or quickLiquid (evaluated 2026-12-24): Univer free core has no
+  XLSX/DOCX import/export, quickLiquid is a web-only library. `Glass.java` covers the native
+  blur switch.
+- Patchright and QUANT (evaluated 2026-12-24) are desktop tools; nothing from them runs in
+  the app.
+
+## 9. Rules for every release
 
 - Do not change the storage layer (section 0).
 - Bump `versionName` and `versionCode` in `AndroidManifest.xml`; the tag must be `v<versionName>`.
@@ -90,5 +125,5 @@ Still open for PDF:
   left on launcher.
 - Commit, tag `vX.YZ`, push. CI publishes the release assets. Check them and their digests.
 - Do not add `Ui.label(…, "literal")` with a literal; use `strings.xml` + `values-bn/strings.xml`.
-- Do not add `catch (... ignored)`.
+- Do not add new `catch (... ignored)` (cap 436).
 - No raw `new Thread(` outside `Bg.java`; no `Executors.new` outside `Bg.java`/`DnsVpnService.java`.

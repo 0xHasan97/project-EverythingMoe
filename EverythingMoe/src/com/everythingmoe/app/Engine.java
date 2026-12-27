@@ -284,7 +284,7 @@ final class Engine extends AudioEngine implements AudioEngine.Listener {
             try {
                 final AudioManager audio = (AudioManager) app.getSystemService(Context.AUDIO_SERVICE);
                 wasPluggedIn = !audio.isWiredHeadsetOn();
-                app.registerReceiver(new BroadcastReceiver() {
+                BroadcastReceiver noisy = new BroadcastReceiver() {
                     @Override
                     public void onReceive(Context context, Intent intent) {
                         int state = intent.getIntExtra("state", -1);
@@ -301,7 +301,14 @@ final class Engine extends AudioEngine implements AudioEngine.Listener {
                         }
                         wasPluggedIn = plugged;
                     }
-                }, new IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY));
+                };
+                IntentFilter headsetFilter = new IntentFilter(
+                        AudioManager.ACTION_AUDIO_BECOMING_NOISY);
+                if (android.os.Build.VERSION.SDK_INT >= 33) {
+                    app.registerReceiver(noisy, headsetFilter, Context.RECEIVER_NOT_EXPORTED);
+                } else {
+                    app.registerReceiver(noisy, headsetFilter);
+                }
             } catch (Throwable ignored) {
             }
         }

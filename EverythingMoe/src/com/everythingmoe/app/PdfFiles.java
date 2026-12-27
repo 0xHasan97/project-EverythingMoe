@@ -90,13 +90,14 @@ final class PdfFiles {
                 throw new java.io.IOException("Could not make the save folder");
             }
         }
-        File target = new File(dir, fileName);
+        File target = MyFilesUtil.uniqueTarget(dir, fileName);
         FileOutputStream out = new FileOutputStream(target);
         try {
             out.write(data);
         } finally {
             out.close();
         }
+        saved.name = target.getName();
         saved.file = target;
         saved.uri = Uri.fromFile(target);
         try {
@@ -180,8 +181,7 @@ final class PdfFiles {
         } finally {
             try {
                 in.close();
-            } catch (Throwable e) {
-                return null;
+            } catch (Throwable closeFailed) {
             }
         }
     }

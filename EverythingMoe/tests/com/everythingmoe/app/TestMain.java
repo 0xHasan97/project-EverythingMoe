@@ -2,6 +2,7 @@ package com.everythingmoe.app;
 
 import java.io.File;
 import java.io.FileOutputStream;
+import java.net.InetAddress;
 
 /** Plain-Java tests for the helpers split out of MyFilesActivity. No Android needed. */
 public final class TestMain {
@@ -106,6 +107,30 @@ public final class TestMain {
                 "CsvTable joins with quotes only where needed");
         check(CsvTable.parse("", ',').isEmpty() && CsvTable.join(new java.util.ArrayList<java.util.List<String>>(), ',').isEmpty(),
                 "CsvTable handles an empty file");
+
+        check(NetGuard.blockedHost("localhost") && NetGuard.blockedHost("printer.local")
+                && NetGuard.blockedHost("router") && NetGuard.blockedHost("metadata.google.internal")
+                && !NetGuard.blockedHost("example.com") && !NetGuard.blockedHost("8.8.8.8"),
+                "NetGuard blocks local names and keeps public names");
+        check(NetGuard.publicAddress(InetAddress.getByName("8.8.8.8"))
+                && !NetGuard.publicAddress(InetAddress.getByName("127.0.0.1"))
+                && !NetGuard.publicAddress(InetAddress.getByName("10.1.2.3"))
+                && !NetGuard.publicAddress(InetAddress.getByName("172.16.4.5"))
+                && !NetGuard.publicAddress(InetAddress.getByName("192.168.1.9"))
+                && !NetGuard.publicAddress(InetAddress.getByName("169.254.1.2"))
+                && !NetGuard.publicAddress(InetAddress.getByName("100.64.0.1"))
+                && !NetGuard.publicAddress(InetAddress.getByName("224.0.0.1"))
+                && !NetGuard.publicAddress(InetAddress.getByName("fc00::1"))
+                && !NetGuard.publicAddress(InetAddress.getByName("fe80::1"))
+                && NetGuard.publicAddress(InetAddress.getByName("2001:4860:4860::8888")),
+                "NetGuard blocks private, local and multicast addresses");
+        check(NetGuard.publicUrl("https://8.8.8.8/a")
+                && !NetGuard.publicUrl("http://127.0.0.1/")
+                && !NetGuard.publicUrl("http://192.168.1.1/")
+                && !NetGuard.publicUrl("http://[::1]/")
+                && !NetGuard.publicUrl("file:///etc/hosts")
+                && !NetGuard.publicUrl("https://user@8.8.8.8/"),
+                "NetGuard checks scheme, address and embedded user info");
 
         File dir = new File(System.getProperty("java.io.tmpdir"), "em-test-" + System.nanoTime());
         dir.mkdirs();

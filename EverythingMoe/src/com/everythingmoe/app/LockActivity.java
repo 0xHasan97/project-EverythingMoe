@@ -3,6 +3,8 @@ package com.everythingmoe.app;
 import android.app.Activity;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
@@ -28,20 +30,33 @@ public class LockActivity extends Activity {
     static final int MODE_SET_PIN = 1;
     static final int MODE_SET_PATTERN = 2;
 
-    private static final int MAX_ATTEMPTS = 5;
-
     private int mode = MODE_VERIFY;
     private int length = 4;
     private boolean patternMode;
     private boolean confirming;
     private String first;
     private String entered = "";
-    private int attempts;
 
     private LinearLayout dots;
     private TextView message;
     private TextView hint;
     private PatternView grid;
+    private final Handler lockHandler = new Handler(Looper.getMainLooper());
+    private final Runnable lockTicker = new Runnable() {
+        @Override
+        public void run() {
+            if (mode != MODE_VERIFY) {
+                return;
+            }
+            long left = Security.lockoutRemaining(LockActivity.this);
+            if (left > 0) {
+                complain(waitText(left));
+                lockHandler.postDelayed(this, 1000);
+            } else {
+                message.setVisibility(View.GONE);
+            }
+        }
+    };
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -111,6 +126,14 @@ public class LockActivity extends Activity {
 
         setContentView(root);
         SystemBars.install(this, root);
+
+        if (mode == MODE_VERIFY) {
+            long wait = Security.lockoutRemaining(this);
+            if (wait > 0) {
+                complain(waitText(wait));
+                lockHandler.postDelayed(lockTicker, 1000);
+            }
+        }
 
         if (mode == MODE_VERIFY && Security.usesFingerprint(this)) {
             root.postDelayed(new Runnable() {
@@ -224,7 +247,32 @@ public class LockActivity extends Activity {
         }
     }
 
+    private boolean lockedOut() {
+        if (mode != MODE_VERIFY) {
+            return false;
+        }
+        long left = Security.lockoutRemaining(this);
+        if (left <= 0) {
+            return false;
+        }
+        complain(waitText(left));
+        if (grid != null) {
+            grid.clear();
+        }
+        lockHandler.removeCallbacks(lockTicker);
+        lockHandler.postDelayed(lockTicker, 1000);
+        return true;
+    }
+
+    private static String waitText(long left) {
+        return "Too many tries. Wait " + ((left + 999) / 1000)
+                + "s before trying again.";
+    }
+
     private void digit(String value) {
+        if (lockedOut()) {
+            return;
+        }
         message.setVisibility(View.GONE);
         if (entered.length() >= length) {
             return;
@@ -277,6 +325,7 @@ public class LockActivity extends Activity {
 
     /** Off the lock screen, with an optional line to show once the app is back. */
     private void unlock(String note) {
+        Security.clearFailures(this);
         Security.setLocked(false);
         setResult(RESULT_OK);
         if (note != null && note.length() > 0) {
@@ -312,6 +361,10 @@ public class LockActivity extends Activity {
     }
 
     private void pattern(List<Integer> cells) {
+        if (lockedOut()) {
+            grid.clear();
+            return;
+        }
         message.setVisibility(View.GONE);
         if (cells.size() < 4) {
             complain("Join at least four dots.");
@@ -360,6 +413,9 @@ public class LockActivity extends Activity {
     }
 
     private void askFingerprint() {
+        if (lockedOut()) {
+            return;
+        }
         Biometrics.prompt(this, "Unlock EverythingMoe", "Fingerprint",
                 new Runnable() {
                     @Override
@@ -370,11 +426,8 @@ public class LockActivity extends Activity {
                 new Runnable() {
                     @Override
                     public void run() {
-                        attempts++;
-                        if (attempts >= MAX_ATTEMPTS) {
-                            complain("Use the " + (patternMode ? "pattern" : "PIN")
-                                    + ", or reset the lock from the spare code.");
-                        }
+                        complain("Use the " + (patternMode ? "pattern" : "PIN")
+                                + ", or the recovery code.");
                     }
                 });
     }
@@ -422,7 +475,7 @@ public class LockActivity extends Activity {
                                     "Lock removed - set it again in Settings",
                                     android.widget.Toast.LENGTH_LONG).show();
                         } else {
-                            attemptFailed("That code does not match.");
+                            complain("That code does not match.");
                         }
                     }
                 })
@@ -431,7 +484,6 @@ public class LockActivity extends Activity {
     }
 
     private void attemptFailed(String text) {
-        attempts++;
         complain(text);
         entered = "";
         if (dots != null) {
@@ -440,8 +492,11 @@ public class LockActivity extends Activity {
         if (grid != null) {
             grid.clear();
         }
-        if (attempts >= MAX_ATTEMPTS) {
-            complain("Five tries. Use the recovery code to start again.");
+        long wait = Security.recordFailure(this);
+        if (wait > 0) {
+            complain(waitText(wait));
+            lockHandler.removeCallbacks(lockTicker);
+            lockHandler.postDelayed(lockTicker, 1000);
         }
     }
 
@@ -456,6 +511,7 @@ public class LockActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        lockHandler.removeCallbacks(lockTicker);
         LockGate.onLockGone();
         super.onDestroy();
     }

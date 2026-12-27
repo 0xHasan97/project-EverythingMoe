@@ -95,6 +95,39 @@ function Repair-ApkAssetNames([string]$ApkPath) {
     if ($fixed -gt 0) { Write-Host "    fixed $fixed nested asset path(s)" }
 }
 
+# The finished package must keep the layout Android 11+ requires: stored resources.arsc
+# and stored native libraries, forward-slash names, and a dex file. A regression here
+# produces an APK that builds and signs cleanly but will not install.
+function Test-ApkLayout([string]$ApkPath) {
+    $archive = [System.IO.Compression.ZipFile]::OpenRead($ApkPath)
+    try {
+        $resources = $null
+        $dex = $false
+        foreach ($entry in $archive.Entries) {
+            if ($entry.FullName.Contains('\')) {
+                throw "APK entry uses a backslash: $($entry.FullName)"
+            }
+            if ($entry.FullName -eq "resources.arsc") { $resources = $entry }
+            if ($entry.FullName -eq "classes.dex") { $dex = $true }
+            if ($entry.FullName -match '^lib/[^/]+/lib[^/]+\.so$' -and
+                    $entry.CompressedLength -ne $entry.Length) {
+                throw "$($entry.FullName) is compressed in $ApkPath; Android cannot load it"
+            }
+        }
+        if ($null -eq $resources) {
+            throw "APK has no resources.arsc: $ApkPath"
+        }
+        if ($resources.CompressedLength -ne $resources.Length) {
+            throw "resources.arsc is compressed in $ApkPath; Android 11+ rejects the install"
+        }
+        if (-not $dex) {
+            throw "APK has no classes.dex: $ApkPath"
+        }
+    } finally {
+        $archive.Dispose()
+    }
+}
+
 if (-not ("BuildZip" -as [type])) {
     $code = @"
 using System;
@@ -702,6 +735,7 @@ foreach ($abi in $abiList) {
         "--key-pass", "pass:$KeyPass", "--ks-key-alias", $KeyAlias,
         "--out", $targetApk, $alignedApk) | Out-Null
     Invoke-Tool $apksigner @("verify", $targetApk) | Out-Null
+    Test-ApkLayout $targetApk
     $built += $targetApk
 }
 

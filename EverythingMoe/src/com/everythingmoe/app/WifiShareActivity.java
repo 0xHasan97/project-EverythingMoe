@@ -757,7 +757,7 @@ public class WifiShareActivity extends Activity {
             int tryPort = 49152 + random.nextInt(15000);
             try {
                 server = (SSLServerSocket) tls.getServerSocketFactory()
-                        .createServerSocket(tryPort);
+                        .createServerSocket(tryPort, 16, InetAddress.getByName(ip));
                 port = server.getLocalPort();
             } catch (Throwable bad) {
                 server = null;

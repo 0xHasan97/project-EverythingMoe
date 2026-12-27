@@ -631,6 +631,21 @@ Assert-True ($managerUi -match 'managerName_' -and $managerUi -match 'Rename man
 $wifiHeader = Get-Content (Join-Path $app "WifiShareActivity.java") -Raw
 Assert-True ($wifiHeader -match 'ManagerUi\.header\(this, ManagerUi\.WIFI' -and $wifiHeader -match 'body\.setPadding\(Ui\.dp\(this, 16\)') "Wi-Fi file transfer uses the same header and margins as the other managers"
 
+# 18. Audit hardening (v1.197): bridge address checks, Wi-Fi bind, lock cooldown, permission flow.
+$netGuardText = Get-Content (Join-Path $app "NetGuard.java") -Raw
+Assert-True ($netGuardText -match 'isSiteLocalAddress' -and $netGuardText -match 'blocked4' -and $netGuardText -match 'getAllByName') "NetGuard rejects local, private and reserved addresses"
+Assert-True ($bridgeText -match 'NetGuard\.publicUrl\(' -and $bridgeText -match 'setInstanceFollowRedirects\(false\)' -and $bridgeText -notmatch 'setInstanceFollowRedirects\(true\)') "userscript requests validate every redirect and block private hosts"
+$wifiAudit = Get-Content (Join-Path $app "WifiShareActivity.java") -Raw
+Assert-True ($wifiAudit -match 'createServerSocket\(tryPort, 16, InetAddress\.getByName\(ip\)\)') "Wi-Fi file transfer binds to the Wi-Fi address only"
+$securityAudit = Get-Content (Join-Path $app "Security.java") -Raw
+$lockAudit = Get-Content (Join-Path $app "LockActivity.java") -Raw
+Assert-True ($securityAudit -match 'LOCKOUT_AFTER = 5' -and $securityAudit -match 'static long lockoutDelay' -and $lockAudit -match 'Security\.recordFailure\(' -and $lockAudit -match 'Security\.lockoutRemaining\(' -and $lockAudit -match 'Security\.clearFailures\(') "lock screen enforces a saved wait after five wrong tries"
+$playerAudit = Get-Content (Join-Path $app "PlayerSettingsActivity.java") -Raw
+Assert-True ($playerAudit -match 'POST_NOTIFICATIONS' -and $playerAudit -match 'onRequestPermissionsResult') "player settings requests notifications before background sound"
+$engineAudit = Get-Content (Join-Path $app "Engine.java") -Raw
+Assert-True ($engineAudit -match 'RECEIVER_NOT_EXPORTED') "headset receiver registers as not exported on Android 13+"
+Assert-True ($buildText -match 'function Test-ApkLayout' -and $buildText -match 'resources\.arsc is compressed' -and $buildText -match 'Test-ApkLayout \$targetApk') "build rejects an APK whose resources.arsc or native libraries are compressed"
+
 if ($failed -gt 0) {
     Write-Host "$failed check(s) failed" -ForegroundColor Red
     exit 1

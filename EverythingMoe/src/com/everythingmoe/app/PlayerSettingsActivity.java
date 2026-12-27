@@ -4,7 +4,10 @@ import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.DialogInterface;
 import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.os.Build;
 import android.os.Bundle;
+import android.widget.Toast;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
@@ -15,6 +18,8 @@ import android.widget.TextView;
 
 /** What the player does by default, kept in one short list instead of scattered menus. */
 public class PlayerSettingsActivity extends Activity {
+
+    private static final int REQ_NOTIFICATIONS = 2002;
 
     private LinearLayout body;
     private int paintedTheme;
@@ -96,7 +101,18 @@ public class PlayerSettingsActivity extends Activity {
                 new Toggled() {
                     @Override
                     public void at(boolean on) {
-                        Extras.setBackgroundPlayback(PlayerSettingsActivity.this, on);
+                        if (!on) {
+                            Extras.setBackgroundPlayback(PlayerSettingsActivity.this, false);
+                            return;
+                        }
+                        if (Build.VERSION.SDK_INT >= 33
+                                && checkSelfPermission("android.permission.POST_NOTIFICATIONS")
+                                        != PackageManager.PERMISSION_GRANTED) {
+                            requestPermissions(new String[]{
+                                    "android.permission.POST_NOTIFICATIONS"}, REQ_NOTIFICATIONS);
+                            return;
+                        }
+                        Extras.setBackgroundPlayback(PlayerSettingsActivity.this, true);
                     }
                 });
         note("Background sound needs notifications allowed on Android 13 and newer.");
@@ -146,6 +162,25 @@ public class PlayerSettingsActivity extends Activity {
         note("Gapless playback and crossfade are not possible with the phone's decoder "
                 + "pipeline, which restarts between files; the engine starts the next "
                 + "song immediately after the last one ends instead.");
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions,
+                                           int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode != REQ_NOTIFICATIONS) {
+            return;
+        }
+        boolean allowed = Build.VERSION.SDK_INT < 33
+                || checkSelfPermission("android.permission.POST_NOTIFICATIONS")
+                        == PackageManager.PERMISSION_GRANTED;
+        if (allowed) {
+            Extras.setBackgroundPlayback(this, true);
+        } else {
+            Toast.makeText(this, "Notifications are needed for background sound",
+                    Toast.LENGTH_LONG).show();
+        }
+        fill();
     }
 
     private interface Picked {

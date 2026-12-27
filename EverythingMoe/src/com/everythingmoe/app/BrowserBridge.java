@@ -58,6 +58,53 @@ final class BrowserBridge {
         });
     }
 
+    private static final int MAX_REDIRECTS = 5;
+    private static final int MAX_BODY_BYTES = 2 * 1024 * 1024;
+    private static final int MAX_HEADER_COUNT = 64;
+    private static final int MAX_HEADER_BYTES = 32768;
+
+    /** Splits the script's headers into a small safe set (no Host, length or hop headers). */
+    private static java.util.LinkedHashMap<String, String> requestHeaders(String json)
+            throws Exception {
+        java.util.LinkedHashMap<String, String> headers =
+                new java.util.LinkedHashMap<String, String>();
+        if (json == null || json.length() == 0 || json.length() > 0 && json.length() <= 2) {
+            return headers;
+        }
+        if (json.length() > MAX_HEADER_BYTES) {
+            throw new java.io.IOException("Request headers are too large");
+        }
+        org.json.JSONObject object = new org.json.JSONObject(json);
+        java.util.Iterator<String> keys = object.keys();
+        int bytes = 0;
+        while (keys.hasNext()) {
+            if (headers.size() >= MAX_HEADER_COUNT) {
+                throw new java.io.IOException("Too many request headers");
+            }
+            String key = keys.next();
+            String value = object.optString(key, "");
+            if (key == null || key.length() == 0 || key.length() > 128
+                    || value.length() > 8192 || value.indexOf('\r') >= 0
+                    || value.indexOf('\n') >= 0 || key.indexOf('\r') >= 0
+                    || key.indexOf('\n') >= 0) {
+                throw new java.io.IOException("Invalid request header");
+            }
+            String low = key.toLowerCase(java.util.Locale.US);
+            if (low.equals("host") || low.equals("content-length")
+                    || low.equals("connection") || low.equals("transfer-encoding")
+                    || low.equals("upgrade") || low.equals("expect")
+                    || low.startsWith("proxy-")) {
+                continue;
+            }
+            bytes += key.length() + value.length();
+            if (bytes > MAX_HEADER_BYTES) {
+                throw new java.io.IOException("Request headers are too large");
+            }
+            headers.put(key, value);
+        }
+        return headers;
+    }
+
     /** Cross-origin request for the userscript GM_xmlhttpRequest shim. */
     @JavascriptInterface
     public void request(final String token, final String id, final String method,
@@ -79,42 +126,79 @@ final class BrowserBridge {
                 String finalUrl = url == null ? "" : url;
                 StringBuilder responseHeaders = new StringBuilder();
                 try {
-                    connection = (java.net.HttpURLConnection)
-                            new java.net.URL(url).openConnection();
                     String verb = method == null || method.length() == 0 ? "GET"
                             : method.toUpperCase(java.util.Locale.US);
-                    connection.setRequestMethod(verb);
-                    connection.setConnectTimeout(15000);
-                    connection.setReadTimeout(20000);
-                    connection.setInstanceFollowRedirects(true);
-                    connection.setRequestProperty("User-Agent", WebSetup.MOBILE_UA);
-                    if (headersJson != null && headersJson.length() > 0) {
-                        org.json.JSONObject headers = new org.json.JSONObject(headersJson);
-                        java.util.Iterator<String> keys = headers.keys();
-                        while (keys.hasNext()) {
-                            String key = keys.next();
-                            if (key != null && key.length() > 0) {
-                                connection.setRequestProperty(key, headers.optString(key));
+                    if (!("GET".equals(verb) || "POST".equals(verb) || "PUT".equals(verb)
+                            || "DELETE".equals(verb) || "HEAD".equals(verb)
+                            || "OPTIONS".equals(verb))) {
+                        throw new java.io.IOException("Method not allowed");
+                    }
+                    byte[] payload = body == null || body.length() == 0 ? null
+                            : body.getBytes("UTF-8");
+                    if (payload != null && payload.length > MAX_BODY_BYTES) {
+                        throw new java.io.IOException("Request body is too large");
+                    }
+                    java.util.LinkedHashMap<String, String> headers =
+                            requestHeaders(headersJson);
+                    String current = url;
+                    for (int hop = 0; ; hop++) {
+                        if (!NetGuard.publicUrl(current)) {
+                            throw new java.io.IOException("Blocked address");
+                        }
+                        connection = (java.net.HttpURLConnection)
+                                new java.net.URL(current).openConnection();
+                        connection.setRequestMethod(verb);
+                        connection.setConnectTimeout(15000);
+                        connection.setReadTimeout(20000);
+                        connection.setInstanceFollowRedirects(false);
+                        connection.setRequestProperty("User-Agent", WebSetup.MOBILE_UA);
+                        for (java.util.Map.Entry<String, String> entry
+                                : headers.entrySet()) {
+                            connection.setRequestProperty(entry.getKey(), entry.getValue());
+                        }
+                        if (payload != null && payload.length > 0 && !"GET".equals(verb)
+                                && !"HEAD".equals(verb)) {
+                            connection.setDoOutput(true);
+                            connection.setFixedLengthStreamingMode(payload.length);
+                            java.io.OutputStream out = connection.getOutputStream();
+                            try {
+                                out.write(payload);
+                            } finally {
+                                out.close();
                             }
                         }
-                    }
-                    if (body != null && body.length() > 0 && !"GET".equals(verb)
-                            && !"HEAD".equals(verb)) {
-                        connection.setDoOutput(true);
-                        java.io.OutputStream out = connection.getOutputStream();
-                        try {
-                            out.write(body.getBytes("UTF-8"));
-                        } finally {
-                            out.close();
+                        status = connection.getResponseCode();
+                        statusText = connection.getResponseMessage() == null ? ""
+                                : connection.getResponseMessage();
+                        boolean redirect = status == 301 || status == 302 || status == 303
+                                || status == 307 || status == 308;
+                        if (!redirect) {
+                            break;
                         }
+                        String location = connection.getHeaderField("Location");
+                        if (location == null || location.length() == 0) {
+                            break;
+                        }
+                        if (hop >= MAX_REDIRECTS) {
+                            throw new java.io.IOException("Too many redirects");
+                        }
+                        java.net.URL next = new java.net.URL(connection.getURL(), location);
+                        current = next.toString();
+                        if (status == 303 || ((status == 301 || status == 302)
+                                && "POST".equals(verb))) {
+                            verb = "GET";
+                            payload = null;
+                        }
+                        connection.disconnect();
+                        connection = null;
                     }
-                    status = connection.getResponseCode();
-                    statusText = connection.getResponseMessage() == null ? ""
-                            : connection.getResponseMessage();
-                    finalUrl = connection.getURL() == null ? url
+                    finalUrl = connection.getURL() == null ? current
                             : connection.getURL().toString();
                     for (java.util.Map.Entry<String, java.util.List<String>> entry
                             : connection.getHeaderFields().entrySet()) {
+                        if (responseHeaders.length() > MAX_HEADER_BYTES) {
+                            break;
+                        }
                         if (entry.getKey() != null && entry.getValue() != null) {
                             responseHeaders.append(entry.getKey()).append(": ");
                             for (int i = 0; i < entry.getValue().size(); i++) {

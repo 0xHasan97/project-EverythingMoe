@@ -25,6 +25,9 @@ final class Security {
     static final int FINGERPRINT_PATTERN = 5;
 
     private static final int ROUNDS = 120000;
+    private static final int LOCKOUT_AFTER = 5;
+    private static final long LOCKOUT_BASE_MS = 30000L;
+    private static final long LOCKOUT_MAX_MS = 300000L;
     private static final String ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 
     /** True while the app is waiting for the lock screen. */
@@ -178,6 +181,48 @@ final class Security {
         return prefs(context).getInt("version", 1);
     }
 
+    /** How long the fifth wrong try waits; each later lockout doubles it up to five minutes. */
+    static long lockoutDelay(int lockedTimes) {
+        long wait = LOCKOUT_BASE_MS << Math.min(Math.max(lockedTimes, 0), 4);
+        return Math.min(wait, LOCKOUT_MAX_MS);
+    }
+
+    static int failCount(Context context) {
+        return prefs(context).getInt("failCount", 0);
+    }
+
+    static long lockoutRemaining(Context context) {
+        long left = prefs(context).getLong("lockoutUntil", 0) - System.currentTimeMillis();
+        return left > 0 ? left : 0;
+    }
+
+    /** Records a wrong PIN or pattern; returns the wait in ms when a lockout just began. */
+    static long recordFailure(Context context) {
+        SharedPreferences prefs = prefs(context);
+        int count = prefs.getInt("failCount", 0) + 1;
+        if (count < LOCKOUT_AFTER) {
+            prefs.edit().putInt("failCount", count).apply();
+            return 0;
+        }
+        int step = prefs.getInt("lockoutStep", 0);
+        long wait = lockoutDelay(step);
+        prefs.edit()
+                .putInt("failCount", 0)
+                .putInt("lockoutStep", Math.min(step + 1, 8))
+                .putLong("lockoutUntil", System.currentTimeMillis() + wait)
+                .apply();
+        return wait;
+    }
+
+    static void clearFailures(Context context) {
+        SharedPreferences prefs = prefs(context);
+        if (prefs.contains("failCount") || prefs.contains("lockoutStep")
+                || prefs.contains("lockoutUntil")) {
+            prefs.edit().remove("failCount").remove("lockoutStep")
+                    .remove("lockoutUntil").apply();
+        }
+    }
+
     private static void bump(Context context) {
         SharedPreferences.Editor editor = prefs(context).edit();
         editor.putInt("version", version(context) + 1);
@@ -195,6 +240,7 @@ final class Security {
                 .putString("pinHash", Base64.encode(hash))
                 .putInt("pinLength", pin.length())
                 .apply();
+        clearFailures(context);
         bump(context);
     }
 
@@ -222,6 +268,7 @@ final class Security {
                 .putString("patternSalt", Base64.encode(salt))
                 .putString("patternHash", Base64.encode(hash))
                 .apply();
+        clearFailures(context);
         bump(context);
     }
 
@@ -263,6 +310,7 @@ final class Security {
                 .putString("recoverySalt", Base64.encode(salt))
                 .putString("recoveryHash", Base64.encode(hash))
                 .apply();
+        clearFailures(context);
         bump(context);
     }
 
@@ -294,6 +342,7 @@ final class Security {
                 .remove("patternSalt").remove("patternHash")
                 .putBoolean("fingerprint", false)
                 .remove("recoverySalt").remove("recoveryHash")
+                .remove("failCount").remove("lockoutStep").remove("lockoutUntil")
                 .apply();
         locked = false;
         bump(context);
