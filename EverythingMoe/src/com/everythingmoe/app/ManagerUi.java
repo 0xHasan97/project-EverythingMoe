@@ -171,7 +171,9 @@ final class ManagerUi {
         LinearLayout block = new LinearLayout(activity);
         block.setOrientation(LinearLayout.VERTICAL);
         block.setPadding(Ui.dp(activity, 12), 0, 0, 0);
-        block.addView(Ui.label(activity, title(activity, id, fallbackTitle), 14.5f, Ui.TEXT, false));
+        final TextView nameView = Ui.label(activity, title(activity, id, fallbackTitle),
+                14.5f, Ui.TEXT, false);
+        block.addView(nameView);
         if (subtitle != null) {
             TextView sub = Ui.label(activity, subtitle, 11f, Ui.TEXT_DIM, false);
             sub.setPadding(0, Ui.dp(activity, 3), 0, 0);
@@ -179,6 +181,23 @@ final class ManagerUi {
         }
         row.addView(block, new LinearLayout.LayoutParams(0,
                 ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+        String pencil = "\u270E";
+        TextView edit = Ui.label(activity, pencil, 16f, Ui.ACCENT, false);
+        edit.setPadding(Ui.dp(activity, 10), Ui.dp(activity, 6), Ui.dp(activity, 10), Ui.dp(activity, 6));
+        edit.setContentDescription("Rename manager");
+        edit.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                rename(activity, id, fallbackTitle, new Runnable() {
+                    @Override
+                    public void run() {
+                        nameView.setText(title(activity, id, fallbackTitle));
+                    }
+                });
+            }
+        });
+        row.addView(edit);
         row.addView(Ui.label(activity, R.string.lbl_sym_203a, 20f, Ui.TEXT_DIM, false));
         row.setOnClickListener(open);
         row.setClickable(true);

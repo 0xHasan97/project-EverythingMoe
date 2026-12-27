@@ -627,7 +627,7 @@ Assert-True ($privacyMgr -match 'Block screenshots' -and $privacyMgr -match 'All
 $securityMgr = Get-Content (Join-Path $app "SecurityManagerActivity.java") -Raw
 Assert-True ($securityMgr -match 'App lock' -and $securityMgr -match 'Pattern lock' -and $securityMgr -match 'PIN protection' -and $securityMgr -match 'Fingerprint' -and $securityMgr -match 'Lock settings') "App security manager holds the app security functions"
 $managerUi = Get-Content (Join-Path $app "ManagerUi.java") -Raw
-Assert-True ($managerUi -match 'managerName_' -and $managerUi -match 'Rename manager' -and $managerUi -match 'static String icon\(' -and $managerUi -match 'static View header\(') "Managers have unique icons and editable names"
+Assert-True ($managerUi -match 'managerName_' -and $managerUi -match 'Rename manager' -and $managerUi -match 'static String icon\(' -and $managerUi -match 'static View header\(' -and $managerUi -match 'edit\.setContentDescription\("Rename manager"\)') "Managers have unique icons and editable names in Settings and in their windows"
 $wifiHeader = Get-Content (Join-Path $app "WifiShareActivity.java") -Raw
 Assert-True ($wifiHeader -match 'ManagerUi\.header\(this, ManagerUi\.WIFI' -and $wifiHeader -match 'body\.setPadding\(Ui\.dp\(this, 16\)') "Wi-Fi file transfer uses the same header and margins as the other managers"
 
