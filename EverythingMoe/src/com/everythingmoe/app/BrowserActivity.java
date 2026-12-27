@@ -424,7 +424,6 @@ import android.widget.EditText;
         settings.setBuiltInZoomControls(true);
         settings.setDisplayZoomControls(false);
         settings.setCacheMode(WebSettings.LOAD_DEFAULT);
-        settings.setAllowContentAccess(true);
         // A page that has not painted yet shows this instead of a white flash.
         web.setBackgroundColor(Ui.BG);
 
@@ -530,7 +529,7 @@ import android.widget.EditText;
                     return false;
                 }
                 final WebView popup = new WebView(BrowserActivity.this);
-                popup.getSettings().setJavaScriptEnabled(true);
+                WebSetup.base(popup);
                 popup.setLayoutParams(new FrameLayout.LayoutParams(1, 1));
                 popup.setWebViewClient(new WebViewClient() {
                     @Override

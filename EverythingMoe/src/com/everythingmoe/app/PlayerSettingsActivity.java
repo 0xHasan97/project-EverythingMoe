@@ -66,6 +66,9 @@ public class PlayerSettingsActivity extends Activity {
 
     private void fill() {
         body.removeAllViews();
+        if (!Extras.notificationsAllowed(this) && Extras.backgroundPlaybackStored(this)) {
+            Extras.setBackgroundPlayback(this, false);
+        }
 
         heading("Controls");
         choice("Double tap seeks", Extras.seekStep(this) + " seconds",
@@ -177,6 +180,7 @@ public class PlayerSettingsActivity extends Activity {
         if (allowed) {
             Extras.setBackgroundPlayback(this, true);
         } else {
+            Extras.setBackgroundPlayback(this, false);
             Toast.makeText(this, "Notifications are needed for background sound",
                     Toast.LENGTH_LONG).show();
         }

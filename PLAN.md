@@ -1,7 +1,8 @@
-# EverythingMoe — open plan (2026-12-27, at v1.197)
+# EverythingMoe — open plan (2026-12-27, at v1.198)
 
 This file lists only what is still open. The full audit of both flavors done at v1.197 is
-recorded below with the findings that still need work; items fixed in v1.197 were removed.
+recorded below with the findings that still need work; items fixed in v1.197 and v1.198
+were removed.
 No Gradle: builds use `build.ps1`, checks use `check.ps1`, tests use `run-tests.ps1`.
 
 ## 0. Fixed rule — do not change the storage layer again
@@ -15,19 +16,6 @@ No Gradle: builds use `build.ps1`, checks use `check.ps1`, tests use `run-tests.
 
 ## 1. Open security and privacy findings
 
-- **Wi-Fi transfer certificate**: `WifiShareActivity` still serves TLS from the static
-  `assets/wifishare.p12` with its password in the APK. The private key is extractable, so any
-  copy of the app can impersonate the endpoint; every client also sees a self-signed warning.
-  Generate a per-session key/certificate (or pin the session token in the client flow).
-- **Main browser WebView content access**: `BrowserActivity` keeps
-  `setAllowContentAccess(true)` for file-input compatibility. Test turning it off without
-  breaking uploads; popup and toolbox WebViews already disable it.
-- **Password KDFs**: app lock and backups still use PBKDF2-HMAC-SHA1 (120,000 and 150,000
-  rounds). Prefer PBKDF2-HMAC-SHA256 where the platform supports it, with a versioned hash
-  and migration on successful unlock/open; backups need a format version bump.
-- **Google Connect WebView**: `GoogleConnectActivity` loads Google pages with third-party
-  cookies and no host restriction in its `WebViewClient`. Limit navigation to Google hosts
-  and open other links in the browser instead of the sign-in WebView.
 - **Userscript bridge residual risk**: requests now reject private/reserved hosts, check
   every redirect and cap methods, headers and body. DNS is resolved again when the socket
   opens (strict DNS-rebinding defense would pin the checked address), and any page that
@@ -94,8 +82,10 @@ plus `.pdf`. Legacy binary `.doc`, `.xls` and `.ppt` are not supported.
 - Archive password changes and extract-all for ZipCrypto and 7z.
 - Rich Office viewing and editing; picker and subtitle multi-select.
 - Full-build FFmpeg playback (Dolby/DTS decode) and MP3 conversion.
-- v1.197 Player Settings notification prompt for background playback (the lock
-  cooldown was verified on the phone: persistence across force-stop and timed unlock).
+- v1.198 security pass: Google Connect external-link handoff, backup restore (EMB1 and
+  EMB2) and old lock-hash migration were not exercised on the phone. The phone checks
+  covered the per-session Wi-Fi certificate, Player Settings background playback prompt
+  and persistence, and Browser file selection with content access off.
 
 ## 7. New possibilities / optional implementations
 
@@ -104,8 +94,6 @@ plus `.pdf`. Legacy binary `.doc`, `.xls` and `.ppt` are not supported.
   BouncyCastle.
 - On-device translation (ML Kit) and an optional user-supplied cloud AI key for summaries.
 - AES ZIP and RAR5 decoding; multi-volume archive support.
-- Per-session Wi-Fi transfer certificate with a short pairing code instead of a bundled key.
-- PBKDF2-HMAC-SHA256 migration for lock hashes and backup files.
 - Per-ABI APKs and an `.aab` release artifact; full-build emulator smoke tests.
 - Automated dependency advisory check alongside the pinned SHA-256 library checks.
 

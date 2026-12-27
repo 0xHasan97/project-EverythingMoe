@@ -3,6 +3,8 @@ package com.everythingmoe.app;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.net.InetAddress;
+import java.security.KeyPairGenerator;
+import java.security.cert.X509Certificate;
 
 /** Plain-Java tests for the helpers split out of MyFilesActivity. No Android needed. */
 public final class TestMain {
@@ -132,6 +134,59 @@ public final class TestMain {
                 && !NetGuard.publicUrl("https://user@8.8.8.8/"),
                 "NetGuard checks scheme, address and embedded user info");
 
+        byte[] salt = "salt".getBytes("UTF-8");
+        check("120fb6cffcf8b32c43e7225256c4f837a86548c92ccc35480805987cb70be17b".equals(
+                hex(Kdf.derive("password", salt, Kdf.SHA256, 1, 256))),
+                "Kdf matches the PBKDF2-HMAC-SHA256 vector");
+        check("0c60c80f961f0e71f3a9b524af6012062fe037a6".equals(
+                hex(Kdf.derive("password", salt, Kdf.SHA1, 1, 160))),
+                "Kdf matches the PBKDF2-HMAC-SHA1 vector");
+        check("120fb6cffcf8b32c43e7225256c4f837a86548c92ccc35480805987cb70be17b".equals(
+                hex(Kdf.manual("password", salt, 1, 256, Kdf.SHA256))),
+                "Kdf manual fallback matches the SHA-256 vector");
+        check(Kdf.lockRounds(Kdf.SHA256) > Kdf.lockRounds(Kdf.SHA1)
+                && Kdf.backupRounds(Kdf.SHA256) > Kdf.backupRounds(Kdf.SHA1)
+                && (Kdf.preferred() == Kdf.SHA256 || Kdf.preferred() == Kdf.SHA1),
+                "Kdf uses stronger rounds and a supported scheme");
+
+        byte[] plain = "{\"app\":\"EverythingMoe\"}".getBytes("UTF-8");
+        byte[] current = BackupEnvelope.sealWith(plain, "secret pass", Kdf.SHA256);
+        check(current[3] == '2' && java.util.Arrays.equals(plain,
+                BackupEnvelope.open(current, "secret pass")),
+                "BackupEnvelope seals and opens the SHA-256 format");
+        byte[] legacy = BackupEnvelope.sealWith(plain, "secret pass", Kdf.SHA1);
+        check(legacy[3] == '1' && java.util.Arrays.equals(plain,
+                BackupEnvelope.open(legacy, "secret pass")),
+                "BackupEnvelope still opens the old SHA-1 format");
+        boolean rejected = false;
+        try {
+            BackupEnvelope.open(legacy, "wrong pass");
+        } catch (Exception bad) {
+            rejected = true;
+        }
+        check(rejected, "BackupEnvelope rejects a wrong passphrase");
+
+        KeyPairGenerator generator = KeyPairGenerator.getInstance("RSA");
+        generator.initialize(2048);
+        java.security.KeyPair keys = generator.generateKeyPair();
+        X509Certificate cert = SessionCert.certificate("192.168.0.179", keys);
+        cert.checkValidity();
+        cert.verify(keys.getPublic());
+        boolean san = false;
+        java.util.Collection<java.util.List<?>> names = cert.getSubjectAlternativeNames();
+        if (names != null) {
+            for (java.util.List<?> entry : names) {
+                if (entry.size() > 1 && Integer.valueOf(7).equals(entry.get(0))
+                        && "192.168.0.179".equals(entry.get(1))) {
+                    san = true;
+                }
+            }
+        }
+        check(san && cert.getSubjectX500Principal().getName().contains("EverythingMoe"),
+                "SessionCert signs a certificate with the Wi-Fi IP");
+        check(SessionCert.context("192.168.0.179") != null,
+                "SessionCert builds a TLS context");
+
         File dir = new File(System.getProperty("java.io.tmpdir"), "em-test-" + System.nanoTime());
         dir.mkdirs();
         File existing = new File(dir, "note.txt");
@@ -151,5 +206,13 @@ public final class TestMain {
         if (failed > 0) {
             System.exit(1);
         }
+    }
+
+    private static String hex(byte[] data) {
+        StringBuilder out = new StringBuilder();
+        for (byte b : data) {
+            out.append(String.format("%02x", b & 0xFF));
+        }
+        return out.toString();
     }
 }

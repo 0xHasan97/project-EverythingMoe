@@ -7,9 +7,6 @@ import java.security.MessageDigest;
 import java.security.SecureRandom;
 import java.util.Locale;
 
-import javax.crypto.SecretKeyFactory;
-import javax.crypto.spec.PBEKeySpec;
-
 /**
  * The lock the app keeps on itself: which method is on, the salted hashes behind it, the
  * recovery code, and how long it waits after the app leaves the screen before it asks
@@ -24,7 +21,6 @@ final class Security {
     static final int FINGERPRINT_PIN = 4;
     static final int FINGERPRINT_PATTERN = 5;
 
-    private static final int ROUNDS = 120000;
     private static final int LOCKOUT_AFTER = 5;
     private static final long LOCKOUT_BASE_MS = 30000L;
     private static final long LOCKOUT_MAX_MS = 300000L;
@@ -234,10 +230,12 @@ final class Security {
     static void setPin(Context context, String pin) {
         byte[] salt = new byte[16];
         new SecureRandom().nextBytes(salt);
-        byte[] hash = hash(pin.getBytes(java.nio.charset.Charset.forName("UTF-8")), salt);
+        int scheme = Kdf.preferred();
+        byte[] hash = hash(pin, salt, scheme);
         prefs(context).edit()
                 .putString("pinSalt", Base64.encode(salt))
                 .putString("pinHash", Base64.encode(hash))
+                .putInt("pinKdf", scheme)
                 .putInt("pinLength", pin.length())
                 .apply();
         clearFailures(context);
@@ -245,17 +243,11 @@ final class Security {
     }
 
     static boolean verifyPin(Context context, String pin) {
-        byte[] salt = Base64.decode(prefs(context).getString("pinSalt", null));
-        byte[] expected = Base64.decode(prefs(context).getString("pinHash", null));
-        if (salt == null || expected == null) {
-            return false;
-        }
-        byte[] actual = hash(pin.getBytes(java.nio.charset.Charset.forName("UTF-8")), salt);
-        return MessageDigest.isEqual(expected, actual);
+        return verifyAndMigrate(context, pin, "pin");
     }
 
     static void clearPin(Context context) {
-        prefs(context).edit().remove("pinSalt").remove("pinHash").apply();
+        prefs(context).edit().remove("pinSalt").remove("pinHash").remove("pinKdf").apply();
         bump(context);
     }
 
@@ -263,27 +255,24 @@ final class Security {
     static void setPattern(Context context, String pattern) {
         byte[] salt = new byte[16];
         new SecureRandom().nextBytes(salt);
-        byte[] hash = hash(pattern.getBytes(java.nio.charset.Charset.forName("UTF-8")), salt);
+        int scheme = Kdf.preferred();
+        byte[] hash = hash(pattern, salt, scheme);
         prefs(context).edit()
                 .putString("patternSalt", Base64.encode(salt))
                 .putString("patternHash", Base64.encode(hash))
+                .putInt("patternKdf", scheme)
                 .apply();
         clearFailures(context);
         bump(context);
     }
 
     static boolean verifyPattern(Context context, String pattern) {
-        byte[] salt = Base64.decode(prefs(context).getString("patternSalt", null));
-        byte[] expected = Base64.decode(prefs(context).getString("patternHash", null));
-        if (salt == null || expected == null) {
-            return false;
-        }
-        byte[] actual = hash(pattern.getBytes(java.nio.charset.Charset.forName("UTF-8")), salt);
-        return MessageDigest.isEqual(expected, actual);
+        return verifyAndMigrate(context, pattern, "pattern");
     }
 
     static void clearPattern(Context context) {
-        prefs(context).edit().remove("patternSalt").remove("patternHash").apply();
+        prefs(context).edit().remove("patternSalt").remove("patternHash")
+                .remove("patternKdf").apply();
         bump(context);
     }
 
@@ -304,25 +293,19 @@ final class Security {
     static void setRecovery(Context context, String code) {
         byte[] salt = new byte[16];
         new SecureRandom().nextBytes(salt);
-        byte[] hash = hash(normalise(code).getBytes(java.nio.charset.Charset.forName("UTF-8")),
-                salt);
+        int scheme = Kdf.preferred();
+        byte[] hash = hash(normalise(code), salt, scheme);
         prefs(context).edit()
                 .putString("recoverySalt", Base64.encode(salt))
                 .putString("recoveryHash", Base64.encode(hash))
+                .putInt("recoveryKdf", scheme)
                 .apply();
         clearFailures(context);
         bump(context);
     }
 
     static boolean verifyRecovery(Context context, String code) {
-        byte[] salt = Base64.decode(prefs(context).getString("recoverySalt", null));
-        byte[] expected = Base64.decode(prefs(context).getString("recoveryHash", null));
-        if (salt == null || expected == null) {
-            return false;
-        }
-        byte[] actual = hash(normalise(code).getBytes(java.nio.charset.Charset.forName("UTF-8")),
-                salt);
-        return MessageDigest.isEqual(expected, actual);
+        return verifyAndMigrate(context, normalise(code), "recovery");
     }
 
     static boolean hasRecovery(Context context) {
@@ -338,26 +321,50 @@ final class Security {
         prefs(context).edit()
                 .putBoolean("enabled", false)
                 .putInt("method", NONE)
-                .remove("pinSalt").remove("pinHash")
-                .remove("patternSalt").remove("patternHash")
+                .remove("pinSalt").remove("pinHash").remove("pinKdf")
+                .remove("patternSalt").remove("patternHash").remove("patternKdf")
                 .putBoolean("fingerprint", false)
-                .remove("recoverySalt").remove("recoveryHash")
+                .remove("recoverySalt").remove("recoveryHash").remove("recoveryKdf")
                 .remove("failCount").remove("lockoutStep").remove("lockoutUntil")
                 .apply();
         locked = false;
         bump(context);
     }
 
-    private static byte[] hash(byte[] value, byte[] salt) {
-        try {
-            PBEKeySpec spec = new PBEKeySpec(new String(value, "UTF-8").toCharArray(), salt,
-                    ROUNDS, 256);
-            return SecretKeyFactory.getInstance("PBKDF2WithHmacSHA1").generateSecret(spec)
-                    .getEncoded();
-        } catch (Exception e) {
-            // A device without PBKDF2 cannot verify anything; an empty hash never matches.
-            return new byte[0];
+    private static byte[] hash(String value, byte[] salt, int scheme) {
+        return Kdf.derive(value, salt, scheme, Kdf.lockRounds(scheme), 256);
+    }
+
+    /**
+     * Checks a secret against its stored hash. Hash files from before v1.198 have no
+     * marker and use SHA-1; after a correct entry they are re-hashed with SHA-256.
+     */
+    private static boolean verifyAndMigrate(Context context, String value, String prefix) {
+        SharedPreferences prefs = prefs(context);
+        byte[] salt = Base64.decode(prefs.getString(prefix + "Salt", null));
+        byte[] expected = Base64.decode(prefs.getString(prefix + "Hash", null));
+        if (salt == null || expected == null) {
+            return false;
         }
+        int scheme = prefs.getInt(prefix + "Kdf", Kdf.SHA1);
+        byte[] actual = hash(value, salt, scheme);
+        if (actual.length == 0 || !MessageDigest.isEqual(expected, actual)) {
+            return false;
+        }
+        int better = Kdf.preferred();
+        if (scheme != better) {
+            byte[] nextSalt = new byte[16];
+            new SecureRandom().nextBytes(nextSalt);
+            byte[] nextHash = hash(value, nextSalt, better);
+            if (nextHash.length > 0) {
+                prefs.edit()
+                        .putString(prefix + "Salt", Base64.encode(nextSalt))
+                        .putString(prefix + "Hash", Base64.encode(nextHash))
+                        .putInt(prefix + "Kdf", better)
+                        .apply();
+            }
+        }
+        return true;
     }
 
     /** Base64 without pulling in android.util.Base64 where a caller wants none. */

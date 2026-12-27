@@ -89,6 +89,16 @@ public class PlaybackManagerActivity extends Activity {
                 }));
         notifBlockedShown = notificationsBlocked();
 
+        ManagerUi.addRow(card, ManagerUi.linkRow(this, "Player settings",
+                "Default speed, seek step, subtitles and background sound",
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        startActivity(new Intent(PlaybackManagerActivity.this,
+                                PlayerSettingsActivity.class));
+                    }
+                }));
+
         if (pipAvailable) {
             ManagerUi.addRow(card, ManagerUi.linkRow(this, "Picture-in-picture settings",
                     "The system screen, if floating video is blocked for this app",
@@ -142,6 +152,7 @@ public class PlaybackManagerActivity extends Activity {
             return;
         }
         if (notificationsBlocked()) {
+            Extras.setBackgroundPlayback(this, false);
             Toast.makeText(this, "Notifications stay off; the system switch opens next",
                     Toast.LENGTH_LONG).show();
             openNotificationSettings();

@@ -12,18 +12,10 @@ import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
-import java.security.SecureRandom;
 import java.util.Iterator;
 import java.util.LinkedHashSet;
 import java.util.Map;
 import java.util.Set;
-
-import javax.crypto.Cipher;
-import javax.crypto.SecretKey;
-import javax.crypto.SecretKeyFactory;
-import javax.crypto.spec.GCMParameterSpec;
-import javax.crypto.spec.PBEKeySpec;
-import javax.crypto.spec.SecretKeySpec;
 
 /**
  * The backup file: the settings, the favourites, the history, the profile, the media
@@ -38,10 +30,6 @@ final class Backup {
             "mediaLibrary", "site_order", "home_order", "docState"};
     /** Files an older build always wrote; a backup without them is not a backup. */
     private static final String[] REQUIRED = {"extras", "collections", "profile"};
-    private static final byte[] MAGIC = {(byte) 'E', (byte) 'M', (byte) 'B', (byte) '1'};
-    private static final int SALT = 16;
-    private static final int IV = 12;
-    private static final int ITERATIONS = 150000;
     private static final int MAX = 8 * 1024 * 1024;
 
     private Backup() {
@@ -49,52 +37,12 @@ final class Backup {
 
     /** The current state, sealed. */
     static byte[] seal(Context context, String passphrase) throws Exception {
-        byte[] salt = new byte[SALT];
-        byte[] iv = new byte[IV];
-        SecureRandom random = new SecureRandom();
-        random.nextBytes(salt);
-        random.nextBytes(iv);
-        byte[] body = cipher(Cipher.ENCRYPT_MODE, passphrase, salt, iv,
-                snapshot(context).getBytes(StandardCharsets.UTF_8));
-        ByteArrayOutputStream out = new ByteArrayOutputStream();
-        out.write(MAGIC);
-        out.write(salt);
-        out.write(iv);
-        out.write(body);
-        return out.toByteArray();
+        return BackupEnvelope.seal(snapshot(context).getBytes(StandardCharsets.UTF_8), passphrase);
     }
 
     /** The JSON inside a file, or an exception when the passphrase does not open it. */
     static String open(byte[] file, String passphrase) throws Exception {
-        int head = MAGIC.length + SALT + IV;
-        if (file == null || file.length < head + 16) {
-            throw new IOException("That is not an EverythingMoe backup");
-        }
-        for (int i = 0; i < MAGIC.length; i++) {
-            if (file[i] != MAGIC[i]) {
-                throw new IOException("That is not an EverythingMoe backup");
-            }
-        }
-        byte[] salt = new byte[SALT];
-        byte[] iv = new byte[IV];
-        System.arraycopy(file, MAGIC.length, salt, 0, SALT);
-        System.arraycopy(file, MAGIC.length + SALT, iv, 0, IV);
-        byte[] body = new byte[file.length - head];
-        System.arraycopy(file, head, body, 0, body.length);
-        byte[] plain = cipher(Cipher.DECRYPT_MODE, passphrase, salt, iv, body);
-        return new String(plain, StandardCharsets.UTF_8);
-    }
-
-    private static byte[] cipher(int mode, String passphrase, byte[] salt, byte[] iv,
-            byte[] input) throws Exception {
-        SecretKeyFactory factory = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA1");
-        PBEKeySpec spec = new PBEKeySpec(passphrase.toCharArray(), salt, ITERATIONS, 256);
-        SecretKey base = factory.generateSecret(spec);
-        spec.clearPassword();
-        SecretKey key = new SecretKeySpec(base.getEncoded(), "AES");
-        Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
-        cipher.init(mode, key, new GCMParameterSpec(128, iv));
-        return cipher.doFinal(input);
+        return new String(BackupEnvelope.open(file, passphrase), StandardCharsets.UTF_8);
     }
 
     private static String snapshot(Context context) throws Exception {

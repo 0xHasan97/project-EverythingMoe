@@ -35,7 +35,6 @@ import java.net.NetworkInterface;
 import java.net.Socket;
 import java.net.URLDecoder;
 import java.net.URLEncoder;
-import java.security.KeyStore;
 import java.security.SecureRandom;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -43,7 +42,6 @@ import java.util.Enumeration;
 import java.util.List;
 import java.util.Locale;
 
-import javax.net.ssl.KeyManagerFactory;
 import javax.net.ssl.SSLContext;
 import javax.net.ssl.SSLServerSocket;
 
@@ -56,7 +54,6 @@ import javax.net.ssl.SSLServerSocket;
  */
 public class WifiShareActivity extends Activity {
 
-    private static final String CERT_PASS = "moe-wifi-share-2026";
     private static final int PICK_FILES = 7001;
     private static final int PICK_FOLDER = 7002;
     private static final int PICK_MYFILES = 7003;
@@ -745,7 +742,7 @@ public class WifiShareActivity extends Activity {
         }
         SSLContext tls;
         try {
-            tls = tlsContext();
+            tls = SessionCert.context(ip);
         } catch (Throwable bad) {
             status.setText("Could not load the encryption certificate");
             addressBox.setVisibility(View.GONE);
@@ -819,22 +816,6 @@ public class WifiShareActivity extends Activity {
         if (addressBox != null) {
             addressBox.setVisibility(View.GONE);
         }
-    }
-
-    private SSLContext tlsContext() throws Exception {
-        KeyStore store = KeyStore.getInstance("PKCS12");
-        InputStream cert = getAssets().open("wifishare.p12");
-        try {
-            store.load(cert, CERT_PASS.toCharArray());
-        } finally {
-            cert.close();
-        }
-        KeyManagerFactory managers = KeyManagerFactory.getInstance(
-                KeyManagerFactory.getDefaultAlgorithm());
-        managers.init(store, CERT_PASS.toCharArray());
-        SSLContext context = SSLContext.getInstance("TLS");
-        context.init(managers.getKeyManagers(), null, new SecureRandom());
-        return context;
     }
 
     private static String wifiAddress() {

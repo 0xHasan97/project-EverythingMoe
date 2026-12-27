@@ -1,10 +1,12 @@
 package com.everythingmoe.app;
 
 import android.app.Activity;
+import android.content.Intent;
 import android.content.res.Configuration;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Typeface;
+import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -13,9 +15,12 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.webkit.CookieManager;
 import android.webkit.WebChromeClient;
+import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+
+import java.util.Locale;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -139,6 +144,16 @@ public class GoogleConnectActivity extends Activity {
         web.setWebChromeClient(new WebChromeClient());
         web.setWebViewClient(new WebViewClient() {
             @Override
+            public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+                return openExternallyIfNeeded(request.getUrl());
+            }
+
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView view, String url) {
+                return openExternallyIfNeeded(Uri.parse(url));
+            }
+
+            @Override
             public void onPageFinished(WebView view, String url) {
                 look();
             }
@@ -182,6 +197,34 @@ public class GoogleConnectActivity extends Activity {
     @Override
     public void onConfigurationChanged(Configuration newConfig) {
         super.onConfigurationChanged(newConfig);
+    }
+
+    /**
+     * Keeps Google sign-in inside the app; other web links open in the main browser,
+     * and non-web schemes are never handed to another app from here.
+     */
+    private boolean openExternallyIfNeeded(Uri uri) {
+        if (uri == null) {
+            return true;
+        }
+        String scheme = uri.getScheme() == null ? "" : uri.getScheme().toLowerCase(Locale.US);
+        String host = uri.getHost() == null ? "" : uri.getHost().toLowerCase(Locale.US);
+        if ("https".equals(scheme) && googleHost(host)) {
+            return false;
+        }
+        if ("http".equals(scheme) || "https".equals(scheme)) {
+            Intent browser = new Intent(this, BrowserActivity.class);
+            browser.putExtra(BrowserActivity.EXTRA_URL, uri.toString());
+            startActivity(browser);
+        }
+        return true;
+    }
+
+    private static boolean googleHost(String host) {
+        return "google.com".equals(host) || host.endsWith(".google.com")
+                || "googleusercontent.com".equals(host) || host.endsWith(".googleusercontent.com")
+                || "gstatic.com".equals(host) || host.endsWith(".gstatic.com")
+                || "googleapis.com".equals(host) || host.endsWith(".googleapis.com");
     }
 
     @Override

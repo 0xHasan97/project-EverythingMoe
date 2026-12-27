@@ -603,7 +603,7 @@ Assert-True (Test-Path $myFilesOrderPath) "MyFilesOrder.java exists"
 Assert-True ((Get-Content (Join-Path $app "MyFilesActivity.java") -Raw) -match 'title is smaller and' -and (Get-Content (Join-Path $app "MyFilesActivity.java") -Raw) -match 'titleRow.setPadding' -and (Get-Content (Join-Path $app "MyFilesActivity.java") -Raw) -match 'serif\(screen == SC_HOME \? "My Files" : "Recents", 22f') "My Files title sits below the icons and is smaller"
 Assert-True ($myFilesViewsText -match 'A clear gap after the two storage boxes' -and $myFilesViewsText -match 'MyFilesOrder\.order\(host\)' -and $myFilesViewsText -match 'setOnLongClickListener' -and $myFilesViewsText -match 'MyFilesOrder\.swap\(host, pendingSwap, id\)') "My Files home boxes have a gap and swap on long press"
 $wifiShareText = Get-Content (Join-Path $app "WifiShareActivity.java") -Raw
-Assert-True ($wifiShareText -match 'SSLContext' -and $wifiShareText -match 'wifishare\.p12' -and $wifiShareText -match 'https://' -and (Test-Path (Join-Path $root "assets/wifishare.p12"))) "Wi-Fi file transfer runs over HTTPS with its own certificate"
+Assert-True ($wifiShareText -match 'SessionCert\.context\(ip\)' -and $wifiShareText -match 'https://' -and $wifiShareText -notmatch 'wifishare\.p12' -and $wifiShareText -notmatch 'CERT_PASS' -and -not (Test-Path (Join-Path $root "assets/wifishare.p12"))) "Wi-Fi file transfer runs over HTTPS with a fresh certificate for each session"
 Assert-True ($wifiShareText -match 'Extras\.wifiShareOn\(this\)' -and $wifiShareText -match '49152 \+ random\.nextInt' -and $wifiShareText -match 'name\.startsWith\("wlan"\)') "Wi-Fi file transfer is off by default, checks Wi-Fi and picks a new port"
 Assert-True ($wifiShareText -match 'PICK_FILES' -and $wifiShareText -match 'PICK_FOLDER' -and $wifiShareText -match 'importTree\(' -and $wifiShareText -match 'Show full internal and external storage' -and $wifiShareText -match 'AllFiles\.cardRoot\(this\)') "Wi-Fi file transfer can pick files and folders and show internal and external storage"
 Assert-True ($wifiShareText -notmatch 'MAX_IMPORT_FILES' -and $wifiShareText -notmatch 'MAX_IMPORT_BYTES' -and $wifiShareText -notmatch 'MAX_IMPORT_DEPTH' -and $wifiShareText -match 'with no count, size or depth cap' -and $wifiShareText -match 'copyFile\(' -and $wifiShareText -match 'file\.delete\(\)' -and $wifiShareText -match 'static String safeName\(') "folder import has no cap, keeps safe names and removes failed copies"
@@ -645,6 +645,24 @@ Assert-True ($playerAudit -match 'POST_NOTIFICATIONS' -and $playerAudit -match '
 $engineAudit = Get-Content (Join-Path $app "Engine.java") -Raw
 Assert-True ($engineAudit -match 'RECEIVER_NOT_EXPORTED') "headset receiver registers as not exported on Android 13+"
 Assert-True ($buildText -match 'function Test-ApkLayout' -and $buildText -match 'resources\.arsc is compressed' -and $buildText -match 'Test-ApkLayout \$targetApk') "build rejects an APK whose resources.arsc or native libraries are compressed"
+
+# 19. Security pass (v1.198): per-session TLS cert, SHA-256 KDFs, Google link limits, content access, Player settings path.
+$sessionCertText = Get-Content (Join-Path $app "SessionCert.java") -Raw
+Assert-True ($sessionCertText -match 'KeyPairGenerator' -and $sessionCertText -match 'SHA256withRSA' -and $sessionCertText -match 'PKCS12' -and $sessionCertText -match 'setKeyEntry' -and $sessionCertText -match '2, 5, 29, 17') "Wi-Fi session certificates are generated fresh with RSA, SHA-256 and the Wi-Fi IP SAN"
+$kdfAudit = Get-Content (Join-Path $app "Kdf.java") -Raw
+$backupAudit = Get-Content (Join-Path $app "Backup.java") -Raw
+$envelopeAudit = Get-Content (Join-Path $app "BackupEnvelope.java") -Raw
+Assert-True ($kdfAudit -match 'PBKDF2WithHmacSHA256' -and $kdfAudit -match 'PBKDF2WithHmacSHA1' -and $kdfAudit -match 'static byte\[\] manual\(' -and $kdfAudit -match 'LOCK_ROUNDS_SHA256 = 210000') "Kdf prefers SHA-256, keeps SHA-1 and has a manual SHA-256 fallback"
+Assert-True ($securityAudit -match 'Kdf\.derive\(' -and $securityAudit -match 'pinKdf' -and $securityAudit -match 'patternKdf' -and $securityAudit -match 'recoveryKdf' -and $securityAudit -match 'verifyAndMigrate' -and $securityAudit -notmatch 'PBKDF2WithHmacSHA1') "lock hashes use Kdf, store a scheme marker and migrate after a correct entry"
+Assert-True ($backupAudit -match 'BackupEnvelope\.seal' -and $backupAudit -match 'BackupEnvelope\.open' -and $backupAudit -notmatch 'PBKDF2WithHmacSHA1' -and $envelopeAudit -match 'MAGIC_SHA1' -and $envelopeAudit -match 'MAGIC_SHA256' -and $envelopeAudit -match 'Kdf\.SHA1' -and $envelopeAudit -match 'Kdf\.SHA256') "backups use the EMB2 SHA-256 envelope and still open old EMB1 files"
+$googleAudit = Get-Content (Join-Path $app "GoogleConnectActivity.java") -Raw
+Assert-True ($googleAudit -match 'shouldOverrideUrlLoading' -and $googleAudit -match 'googleHost\(' -and $googleAudit -match 'googleusercontent\.com' -and $googleAudit -match 'BrowserActivity\.class' -and $googleAudit -match 'return true;') "Google Connect keeps only Google HTTPS pages and sends other links to the browser"
+$browserAudit = Get-Content (Join-Path $app "BrowserActivity.java") -Raw
+Assert-True ($webSetupText -match 'setAllowContentAccess\(false\)' -and $browserAudit -notmatch 'setAllowContentAccess\(true\)' -and $browserAudit -match 'WebSetup\.base\(popup\)') "every WebView, including the main browser and its popup, turns content URL access off"
+Assert-True ($playbackMgr -match 'Player settings' -and $playbackMgr -match 'PlayerSettingsActivity\.class' -and $playbackMgr -match 'Extras\.setBackgroundPlayback\(this, false\)') "Playback manager opens Player settings and clears background sound when permission is denied"
+Assert-True ($playerAudit -match 'backgroundPlaybackStored' -and $playerAudit -match 'Extras\.setBackgroundPlayback\(this, false\)') "Player settings reconciles the background switch and stored value when notifications are off"
+$testText = Get-Content $testMainPath -Raw
+Assert-True ($testText -match 'Kdf\.derive\(' -and $testText -match 'Kdf\.manual\(' -and $testText -match 'BackupEnvelope\.open\(' -and $testText -match 'SessionCert\.certificate\(' -and $testText -match 'SessionCert\.context\(') "tests cover Kdf, BackupEnvelope and SessionCert"
 
 if ($failed -gt 0) {
     Write-Host "$failed check(s) failed" -ForegroundColor Red

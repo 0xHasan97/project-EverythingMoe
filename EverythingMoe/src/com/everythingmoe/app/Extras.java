@@ -369,9 +369,14 @@ final class Extras {
                         == android.content.pm.PackageManager.PERMISSION_GRANTED;
     }
 
+    /** The stored switch, even while notifications are off. */
+    static boolean backgroundPlaybackStored(Context context) {
+        return prefs(context).getBoolean("bgplay", false);
+    }
+
     /** Keep the sound running with a notification once the app is off screen. */
     static boolean backgroundPlayback(Context context) {
-        return notificationsAllowed(context) && prefs(context).getBoolean("bgplay", false);
+        return notificationsAllowed(context) && backgroundPlaybackStored(context);
     }
 
     static void setBackgroundPlayback(Context context, boolean value) {
