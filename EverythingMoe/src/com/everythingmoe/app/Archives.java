@@ -26,8 +26,8 @@ import java.util.zip.InflaterInputStream;
  * Reads the three archive kinds the app opens in place: zip (and jar/apk) with
  * commons-compress, rar with junrar and 7z with commons-compress. Each one can be
  * listed and extracted, one entry at a time or all at once. Password-protected RAR
- * and ZipCrypto ZIP archives open when the caller passes the password; AES ZIP is
- * refused with a clear message.
+ * (including RAR5 through junrar 8), WinZip AES ZIP and ZipCrypto ZIP archives open
+ * when the caller passes the password.
  */
 final class Archives {
 
@@ -43,6 +43,11 @@ final class Archives {
     interface Sink {
         /** Opens the output for an entry; the caller closes it after writing. */
         OutputStream open(String name) throws Exception;
+    }
+
+    /** Receives entries that could not be read while the rest of an archive extracts. */
+    interface Problems {
+        void failed(String name, Throwable error);
     }
 
     /** The archive needs a password, or the password given was not the right one. */
@@ -156,8 +161,7 @@ final class Archives {
                 } catch (Throwable ignored) {
                 }
                 items.add(item);
-                if (!item.dir && encrypted(entry) && entry.getMethod() != 99
-                        && lockedEntry == null) {
+                if (!item.dir && encrypted(entry) && lockedEntry == null) {
                     lockedEntry = entry;
                 }
             }
@@ -233,11 +237,16 @@ final class Archives {
     // --------------------------------------------------------------- extracting
 
     static void extractAll(File source, String ext, Sink sink) throws Exception {
-        extractAll(source, ext, null, sink);
+        extractAll(source, ext, null, sink, null);
     }
 
     static void extractAll(File source, String ext, String password, Sink sink)
             throws Exception {
+        extractAll(source, ext, password, sink, null);
+    }
+
+    static void extractAll(File source, String ext, String password, Sink sink,
+                           Problems problems) throws Exception {
         if (ext.equals("rar")) {
             Archive archive = openRar(source, password);
             try {
@@ -248,14 +257,18 @@ final class Archives {
                     if (header.isDirectory()) {
                         continue;
                     }
-                    OutputStream out = sink.open(header.getFileName());
+                    OutputStream out = null;
                     try {
+                        out = sink.open(header.getFileName());
                         archive.extractFile(header, out);
                     } catch (Exception e) {
                         if (looksLikePassword(e) || !empty(password)) {
                             throw new NeedsPassword(!empty(password), e);
                         }
-                        throw e;
+                        if (problems == null) {
+                            throw e;
+                        }
+                        problems.failed(header.getFileName(), e);
                     } finally {
                         closeQuietly(out);
                     }
@@ -283,15 +296,20 @@ final class Archives {
                     if (entry.isDirectory()) {
                         continue;
                     }
-                    InputStream in = seven.getInputStream(entry);
-                    OutputStream out = sink.open(entry.getName());
+                    InputStream in = null;
+                    OutputStream out = null;
                     try {
+                        in = seven.getInputStream(entry);
+                        out = sink.open(entry.getName());
                         copy(in, out);
                     } catch (Exception e) {
                         if (looksLikePassword(e)) {
                             throw new NeedsPassword(!empty(password), e);
                         }
-                        throw e;
+                        if (problems == null) {
+                            throw e;
+                        }
+                        problems.failed(entry.getName(), e);
                     } finally {
                         closeQuietly(in);
                         closeQuietly(out);
@@ -320,15 +338,20 @@ final class Archives {
                 if (entry.isDirectory()) {
                     continue;
                 }
-                InputStream in = openZipEntry(source, zip, entry, password);
-                OutputStream out = sink.open(entry.getName());
+                InputStream in = null;
+                OutputStream out = null;
                 try {
+                    in = openZipEntry(source, zip, entry, password);
+                    out = sink.open(entry.getName());
                     copy(in, out);
                 } catch (Exception e) {
-                    if (encrypted(entry)) {
+                    if (e instanceof NeedsPassword || looksLikePassword(e)) {
                         throw new NeedsPassword(!empty(password), e);
                     }
-                    throw e;
+                    if (problems == null) {
+                        throw e;
+                    }
+                    problems.failed(entry.getName(), e);
                 } finally {
                     closeQuietly(in);
                     closeQuietly(out);
@@ -481,7 +504,23 @@ final class Archives {
             org.apache.commons.compress.archivers.zip.ZipFile zip,
             ZipArchiveEntry entry, String password) throws Exception {
         if (entry.getMethod() == 99) {
-            throw new IOException("aes");
+            ZipAes.Spec spec = ZipAes.parseExtra(localExtra(source, entry));
+            if (spec == null) {
+                throw new IOException("This ZIP uses an AES header this app cannot read");
+            }
+            if (empty(password)) {
+                throw new NeedsPassword(false, null);
+            }
+            InputStream raw = zip.getRawInputStream(entry);
+            try {
+                return ZipAes.open(raw, password, spec);
+            } catch (ZipAes.PasswordException wrong) {
+                closeQuietly(raw);
+                throw new NeedsPassword(true, null);
+            } catch (Exception bad) {
+                closeQuietly(raw);
+                throw bad;
+            }
         }
         if (!encrypted(entry)) {
             return zip.getInputStream(entry);
@@ -531,6 +570,28 @@ final class Archives {
             } catch (Throwable ignored) {
             }
             throw e;
+        }
+    }
+
+    /** Extra field bytes from the local header of an entry. */
+    private static byte[] localExtra(File source, ZipArchiveEntry entry) throws IOException {
+        RandomAccessFile raf = new RandomAccessFile(source, "r");
+        try {
+            long at = entry.getLocalHeaderOffset();
+            raf.seek(at);
+            byte[] head = new byte[30];
+            raf.readFully(head);
+            int nameLen = (head[26] & 0xff) | ((head[27] & 0xff) << 8);
+            int extraLen = (head[28] & 0xff) | ((head[29] & 0xff) << 8);
+            if (extraLen <= 0 || extraLen > 65535) {
+                return null;
+            }
+            raf.seek(at + 30 + nameLen);
+            byte[] extra = new byte[extraLen];
+            raf.readFully(extra);
+            return extra;
+        } finally {
+            raf.close();
         }
     }
 
@@ -680,9 +741,6 @@ final class Archives {
             }
             String message = at.getMessage() == null ? ""
                     : at.getMessage().toLowerCase(Locale.US);
-            if (message.contains("aes")) {
-                return false;
-            }
             if (message.contains("password") || message.contains("encrypt")
                     || message.contains("cannot read encrypted") || message.contains("wrong")) {
                 return true;
@@ -721,9 +779,6 @@ final class Archives {
     static String friendlyError(Throwable e) {
         String message = e == null ? null : e.getMessage();
         String text = message == null ? "" : message.toLowerCase(Locale.US);
-        if (text.contains("aes")) {
-            return "This ZIP uses AES encryption, which this app cannot open yet.";
-        }
         if (needsPassword(e)) {
             return "This archive is password protected, so it cannot be opened here.";
         }

@@ -366,8 +366,8 @@ public class PdfToolsActivity extends Activity {
                             convertFromPdf("txt");
                         }
                     });
-            addTool(list, "Archive PDF (flattened)",
-                    "Rebuilds every page as a clean picture PDF; no fonts, forms or scripts stay",
+            addTool(list, "Archive PDF (PDF/A-2b)",
+                    "Rebuilds every page as a clean picture PDF and adds sRGB PDF/A-2b archive markers; no fonts, forms or scripts stay",
                     new View.OnClickListener() {
                         @Override
                         public void onClick(View v) {
@@ -892,7 +892,7 @@ public class PdfToolsActivity extends Activity {
             @Override
             public String run() throws Exception {
                 byte[] flat = PdfConvert.rasterize(PdfToolsActivity.this, source, null, 2.0f);
-                flat = PdfKit.withMetadata(flat, base(), "EverythingMoe archive copy");
+                flat = PdfA.archive(PdfToolsActivity.this, flat, base());
                 PdfFiles.Saved saved = PdfFiles.save(PdfToolsActivity.this,
                         base() + "_archive_" + PdfFiles.stamp() + ".pdf",
                         "application/pdf", flat);
@@ -1163,8 +1163,7 @@ public class PdfToolsActivity extends Activity {
                             }
                         }
                         if (matches == 0) {
-                            throw new java.io.IOException("Text not found in this PDF "
-                                    + "(pages turned sideways are skipped)");
+                            throw new java.io.IOException("Text not found in this PDF");
                         }
                         byte[] data = PdfConvert.rasterize(PdfToolsActivity.this, source,
                                 rects, 2.0f);

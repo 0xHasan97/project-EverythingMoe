@@ -789,6 +789,13 @@ if ($AppBundle) {
     Remove-Item -Force $bundleOut -ErrorAction SilentlyContinue
     Invoke-Tool $bundleJava @("-jar", $bundletool, "build-bundle", "--modules=$baseZip",
         "--output=$bundleOut", "--overwrite") | Out-Null
+    # bundletool writes an unsigned bundle; jarsigner applies the same upload key as the APKs.
+    $jarsigner = Join-Path $env:JAVA_HOME "bin/jarsigner.exe"
+    if (-not (Test-Path $jarsigner)) { $jarsigner = "jarsigner" }
+    Invoke-Tool $jarsigner @("-keystore", $Keystore, "-storepass", $StorePass,
+        "-keypass", $KeyPass, "-sigalg", "SHA256withRSA", "-digestalg", "SHA-256",
+        $bundleOut, $KeyAlias) | Out-Null
+    Invoke-Tool $jarsigner @("-verify", $bundleOut) | Out-Null
     Invoke-Tool $bundleJava @("-jar", $bundletool, "validate", "--bundle=$bundleOut") | Out-Null
     $bundleSize = [math]::Round((Get-Item $bundleOut).Length / 1KB, 1)
     Write-Host "Built $bundleOut ($bundleSize KB, version $VersionName / code $VersionCode)"

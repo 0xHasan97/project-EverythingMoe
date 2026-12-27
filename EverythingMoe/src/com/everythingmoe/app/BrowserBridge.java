@@ -116,23 +116,27 @@ final class BrowserBridge {
                 || id.length() > 64) {
             return;
         }
+        if (!host.bridgeAllowed(url)) {
+            final String blockedId = id;
+            host.runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    host.evalScript("window.__emGmXhr&&window.__emGmXhr("
+                            + org.json.JSONObject.quote(blockedId) + ",-1,"
+                            + org.json.JSONObject.quote("Blocked by @connect") + ",\"\",\"\",\"\");");
+                }
+            });
+            return;
+        }
         Bg.thread(new Runnable() {
             @Override
             public void run() {
-                java.net.HttpURLConnection connection = null;
                 int status = -1;
                 String statusText = "";
                 String text = "";
                 String finalUrl = url == null ? "" : url;
                 StringBuilder responseHeaders = new StringBuilder();
                 try {
-                    String verb = method == null || method.length() == 0 ? "GET"
-                            : method.toUpperCase(java.util.Locale.US);
-                    if (!("GET".equals(verb) || "POST".equals(verb) || "PUT".equals(verb)
-                            || "DELETE".equals(verb) || "HEAD".equals(verb)
-                            || "OPTIONS".equals(verb))) {
-                        throw new java.io.IOException("Method not allowed");
-                    }
                     byte[] payload = body == null || body.length() == 0 ? null
                             : body.getBytes("UTF-8");
                     if (payload != null && payload.length > MAX_BODY_BYTES) {
@@ -140,62 +144,13 @@ final class BrowserBridge {
                     }
                     java.util.LinkedHashMap<String, String> headers =
                             requestHeaders(headersJson);
-                    String current = url;
-                    for (int hop = 0; ; hop++) {
-                        if (!NetGuard.publicUrl(current)) {
-                            throw new java.io.IOException("Blocked address");
-                        }
-                        connection = (java.net.HttpURLConnection)
-                                new java.net.URL(current).openConnection();
-                        connection.setRequestMethod(verb);
-                        connection.setConnectTimeout(15000);
-                        connection.setReadTimeout(20000);
-                        connection.setInstanceFollowRedirects(false);
-                        connection.setRequestProperty("User-Agent", WebSetup.MOBILE_UA);
-                        for (java.util.Map.Entry<String, String> entry
-                                : headers.entrySet()) {
-                            connection.setRequestProperty(entry.getKey(), entry.getValue());
-                        }
-                        if (payload != null && payload.length > 0 && !"GET".equals(verb)
-                                && !"HEAD".equals(verb)) {
-                            connection.setDoOutput(true);
-                            connection.setFixedLengthStreamingMode(payload.length);
-                            java.io.OutputStream out = connection.getOutputStream();
-                            try {
-                                out.write(payload);
-                            } finally {
-                                out.close();
-                            }
-                        }
-                        status = connection.getResponseCode();
-                        statusText = connection.getResponseMessage() == null ? ""
-                                : connection.getResponseMessage();
-                        boolean redirect = status == 301 || status == 302 || status == 303
-                                || status == 307 || status == 308;
-                        if (!redirect) {
-                            break;
-                        }
-                        String location = connection.getHeaderField("Location");
-                        if (location == null || location.length() == 0) {
-                            break;
-                        }
-                        if (hop >= MAX_REDIRECTS) {
-                            throw new java.io.IOException("Too many redirects");
-                        }
-                        java.net.URL next = new java.net.URL(connection.getURL(), location);
-                        current = next.toString();
-                        if (status == 303 || ((status == 301 || status == 302)
-                                && "POST".equals(verb))) {
-                            verb = "GET";
-                            payload = null;
-                        }
-                        connection.disconnect();
-                        connection = null;
-                    }
-                    finalUrl = connection.getURL() == null ? current
-                            : connection.getURL().toString();
+                    PinnedHttp.Response reply = PinnedHttp.request(method, url, headers,
+                            payload, MAX_REDIRECTS);
+                    status = reply.status;
+                    statusText = reply.reason;
+                    finalUrl = reply.finalUrl;
                     for (java.util.Map.Entry<String, java.util.List<String>> entry
-                            : connection.getHeaderFields().entrySet()) {
+                            : reply.headers.entrySet()) {
                         if (responseHeaders.length() > MAX_HEADER_BYTES) {
                             break;
                         }
@@ -210,26 +165,11 @@ final class BrowserBridge {
                             responseHeaders.append("\r\n");
                         }
                     }
-                    java.io.InputStream in = status >= 400 ? connection.getErrorStream()
-                            : connection.getInputStream();
-                    if (in != null) {
-                        java.io.ByteArrayOutputStream buffer = new java.io.ByteArrayOutputStream();
-                        byte[] chunk = new byte[16384];
-                        int got;
-                        while ((got = in.read(chunk)) > 0 && buffer.size() < 4 * 1024 * 1024) {
-                            buffer.write(chunk, 0, got);
-                        }
-                        in.close();
-                        text = new String(buffer.toByteArray(), "UTF-8");
-                    }
+                    text = new String(reply.body, "UTF-8");
                 } catch (Throwable bad) {
                     status = -1;
                     statusText = bad.getMessage() == null ? "request failed"
                             : bad.getMessage();
-                } finally {
-                    if (connection != null) {
-                        connection.disconnect();
-                    }
                 }
                 final int code = status;
                 final String reason = statusText;

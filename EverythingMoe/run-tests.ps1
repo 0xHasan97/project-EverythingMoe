@@ -35,6 +35,9 @@ $sources = @(
     (Join-Path $app "Kdf.java"),
     (Join-Path $app "BackupEnvelope.java"),
     (Join-Path $app "SessionCert.java"),
+    (Join-Path $app "ConnectRules.java"),
+    (Join-Path $app "PinnedHttp.java"),
+    (Join-Path $app "ZipAes.java"),
     (Join-Path $tests "MediaFiles.java"),
     (Join-Path $tests "TestMain.java")
 )

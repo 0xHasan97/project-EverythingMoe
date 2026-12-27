@@ -187,6 +187,70 @@ public final class TestMain {
         check(SessionCert.context("192.168.0.179") != null,
                 "SessionCert builds a TLS context");
 
+        java.util.List<String> none = new java.util.ArrayList<String>();
+        check(ConnectRules.allows("https://example.com/page", "https://example.com/api", none)
+                && ConnectRules.allows("https://www.example.com/page", "https://example.com/api", none)
+                && !ConnectRules.allows("https://example.com/page", "https://other.test/api", none)
+                && ConnectRules.allows("https://example.com/page",
+                        "https://cdn.example.com/a", java.util.Arrays.asList("*.example.com"))
+                && ConnectRules.allows("https://example.com/page",
+                        "https://api.other.test/a", java.util.Arrays.asList("api.*.test"))
+                && ConnectRules.allows("https://example.com/page",
+                        "https://example.com/x", java.util.Arrays.asList("self"))
+                && !ConnectRules.allows("https://example.com/page",
+                        "https://example.com.evil.test/x", java.util.Arrays.asList("example.com"))
+                && ConnectRules.allows("https://example.com/page",
+                        "https://any.test/x", java.util.Arrays.asList("*"))
+                && !ConnectRules.allows("about:blank", "https://example.com/x", none),
+                "ConnectRules follows @connect hosts, wildcards, self and same-host default");
+        check(NetGuard.resolve("https://8.8.8.8/x") != null
+                && NetGuard.resolve("https://8.8.8.8/x").host.equals("8.8.8.8")
+                && NetGuard.resolve("https://8.8.8.8/x").port == 443
+                && NetGuard.resolve("https://8.8.8.8/x").https
+                && NetGuard.resolve("http://127.0.0.1/") == null
+                && NetGuard.resolve("http://localhost/") == null
+                && NetGuard.resolve("file:///etc/hosts") == null,
+                "NetGuard.resolve returns a pinned public target and rejects local URLs");
+
+        byte[] aesExtra = new byte[]{0x01, (byte) 0x99, 0x07, 0x00, 0x01, 0x00,
+                0x41, 0x45, 0x03, 0x08, 0x00};
+        ZipAes.Spec spec = ZipAes.parseExtra(aesExtra);
+        check(spec != null && spec.strength == 3 && spec.method == 8
+                && spec.keyLength == 32 && spec.saltLength == 16,
+                "ZipAes reads the WinZip AES extra field");
+        check(ZipAes.parseExtra(new byte[]{0x55, 0x54, 0x01, 0x00, 0x00}) == null,
+                "ZipAes ignores other extra fields");
+        byte[] aesSalt = "0123456789abcdef".getBytes("UTF-8");
+        byte[] stored = "hello AES zip".getBytes("UTF-8");
+        byte[] storedRaw = winZipAes(stored, false, "pw", aesSalt);
+        ZipAes.Spec storeSpec = new ZipAes.Spec(3, 0);
+        byte[] readStore = readAll(ZipAes.open(
+                new java.io.ByteArrayInputStream(storedRaw), "pw", storeSpec));
+        check(java.util.Arrays.equals(stored, readStore),
+                "ZipAes decrypts a stored WinZip AES stream");
+        byte[] deflated = deflate(stored);
+        byte[] deflatedRaw = winZipAes(deflated, false, "pw", aesSalt);
+        byte[] readDeflated = readAll(ZipAes.open(
+                new java.io.ByteArrayInputStream(deflatedRaw), "pw", new ZipAes.Spec(3, 8)));
+        check(java.util.Arrays.equals(stored, readDeflated),
+                "ZipAes decrypts and inflates a deflated WinZip AES stream");
+        boolean aesWrong = false;
+        try {
+            readAll(ZipAes.open(new java.io.ByteArrayInputStream(storedRaw), "bad", storeSpec));
+        } catch (ZipAes.PasswordException bad) {
+            aesWrong = true;
+        }
+        check(aesWrong, "ZipAes rejects a wrong password before decrypting");
+        byte[] tampered = storedRaw.clone();
+        tampered[tampered.length - 1] ^= 1;
+        boolean aesTampered = false;
+        try {
+            readAll(ZipAes.open(new java.io.ByteArrayInputStream(tampered), "pw", storeSpec));
+        } catch (java.io.IOException bad) {
+            aesTampered = true;
+        }
+        check(aesTampered, "ZipAes rejects a bad authentication code");
+
         File dir = new File(System.getProperty("java.io.tmpdir"), "em-test-" + System.nanoTime());
         dir.mkdirs();
         File existing = new File(dir, "note.txt");
@@ -205,6 +269,77 @@ public final class TestMain {
         System.out.println(passed + " passed, " + failed + " failed");
         if (failed > 0) {
             System.exit(1);
+        }
+    }
+
+    private static byte[] winZipAes(byte[] data, boolean unused, String password, byte[] salt)
+            throws Exception {
+        int keyLength = 32;
+        byte[] material = Kdf.derive(password, salt, Kdf.SHA1, 1000,
+                (keyLength * 2 + 2) * 8);
+        byte[] encKey = java.util.Arrays.copyOfRange(material, 0, keyLength);
+        byte[] authKey = java.util.Arrays.copyOfRange(material, keyLength,
+                keyLength * 2);
+        javax.crypto.Cipher cipher = javax.crypto.Cipher.getInstance("AES/ECB/NoPadding");
+        cipher.init(javax.crypto.Cipher.ENCRYPT_MODE,
+                new javax.crypto.spec.SecretKeySpec(encKey, "AES"));
+        byte[] counter = new byte[16];
+        counter[0] = 1;
+        byte[] stream = new byte[16];
+        int streamAt = 16;
+        byte[] out = new byte[data.length];
+        for (int i = 0; i < data.length; i++) {
+            if (streamAt == 16) {
+                byte[] block = cipher.doFinal(counter);
+                System.arraycopy(block, 0, stream, 0, 16);
+                streamAt = 0;
+                for (int c = 0; c < 16; c++) {
+                    counter[c] = (byte) (counter[c] + 1);
+                    if (counter[c] != 0) {
+                        break;
+                    }
+                }
+            }
+            out[i] = (byte) (data[i] ^ stream[streamAt++]);
+        }
+        javax.crypto.Mac mac = javax.crypto.Mac.getInstance("HmacSHA1");
+        mac.init(new javax.crypto.spec.SecretKeySpec(authKey, "HmacSHA1"));
+        byte[] tag = mac.doFinal(out);
+        java.io.ByteArrayOutputStream raw = new java.io.ByteArrayOutputStream();
+        raw.write(salt);
+        raw.write(material[keyLength * 2] & 0xFF);
+        raw.write(material[keyLength * 2 + 1] & 0xFF);
+        raw.write(out);
+        raw.write(tag, 0, 10);
+        return raw.toByteArray();
+    }
+
+    private static byte[] deflate(byte[] data) {
+        java.util.zip.Deflater deflater = new java.util.zip.Deflater(
+                java.util.zip.Deflater.DEFAULT_COMPRESSION, true);
+        deflater.setInput(data);
+        deflater.finish();
+        byte[] buf = new byte[256];
+        java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+        while (!deflater.finished()) {
+            int got = deflater.deflate(buf);
+            out.write(buf, 0, got);
+        }
+        deflater.end();
+        return out.toByteArray();
+    }
+
+    private static byte[] readAll(java.io.InputStream in) throws java.io.IOException {
+        try {
+            java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+            byte[] buf = new byte[1024];
+            int got;
+            while ((got = in.read(buf)) >= 0) {
+                out.write(buf, 0, got);
+            }
+            return out.toByteArray();
+        } finally {
+            in.close();
         }
     }
 

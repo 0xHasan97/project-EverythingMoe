@@ -27,7 +27,7 @@ function Assert-True([bool]$Condition, [string]$Message) {
 }
 
 # 1. PowerShell scripts parse cleanly.
-foreach ($script in @("build.ps1", "fetch-libs.ps1", "fetch-native.ps1", "publish-pack.ps1", "check-libs.ps1", "run-tests.ps1", "check.ps1")) {
+foreach ($script in @("build.ps1", "fetch-libs.ps1", "fetch-native.ps1", "publish-pack.ps1", "check-libs.ps1", "check-advisories.ps1", "run-tests.ps1", "check.ps1")) {
     $path = Join-Path $root $script
     $tokens = $null
     $errors = $null
@@ -539,11 +539,17 @@ $checkLibsWf = Join-Path (Split-Path $root -Parent) ".github/workflows/check-lib
 Assert-True (Test-Path $checkLibsWf) "check-libs.yml workflow exists"
 if (Test-Path $checkLibsWf) {
     $wfText = Get-Content $checkLibsWf -Raw
-    Assert-True ($wfText -match 'schedule:' -and $wfText -match 'workflow_dispatch:' -and $wfText -match 'check-libs\.ps1') "check-libs.yml is weekly and runs check-libs.ps1"
+    Assert-True ($wfText -match 'schedule:' -and $wfText -match 'workflow_dispatch:' -and $wfText -match 'check-libs\.ps1' -and $wfText -match 'check-advisories\.ps1') "check-libs.yml is weekly and runs hash and advisory checks"
 }
 $smokeWf = Join-Path (Split-Path $root -Parent) ".github/workflows/smoke.yml"
 if (Test-Path $smokeWf) {
-    Assert-True ((Get-Content $smokeWf -Raw) -match 'run-tests\.ps1') "smoke.yml runs the tests"
+    $smokeText = Get-Content $smokeWf -Raw
+    Assert-True ($smokeText -match 'run-tests\.ps1' -and $smokeText -match 'check-advisories\.ps1') "smoke.yml runs the tests and advisory check"
+}
+$releaseWf = Join-Path (Split-Path $root -Parent) ".github/workflows/build.yml"
+if (Test-Path $releaseWf) {
+    $releaseText = Get-Content $releaseWf -Raw
+    Assert-True (([regex]::Matches($releaseText, '-SplitAbi')).Count -ge 2 -and ([regex]::Matches($releaseText, '-AppBundle')).Count -ge 2 -and $releaseText -match 'EverythingMoe-abi-arm64-v8a\.apk' -and $releaseText -match 'EverythingMoeLite-abi-arm64-v8a\.apk' -and $releaseText -match 'EverythingMoeLite-abi-armeabi-v7a\.apk' -and $releaseText -match 'EverythingMoe\.aab' -and $releaseText -match 'EverythingMoeLite\.aab') "release workflow publishes per-ABI APKs and signed App Bundles"
 }
 
 
@@ -566,9 +572,6 @@ Assert-True ((Test-Path (Join-Path $app "BrowserReader.java")) -and (Get-Content
 Assert-True ((Get-Content (Join-Path $app "BrowserTabs.java") -Raw) -match 'String dump\(\)' -and (Get-Content (Join-Path $app "BrowserTabs.java") -Raw) -match 'void restore\(String raw\)' -and $extrasAll -match 'savedTabs' -and (Get-Content (Join-Path $app "BrowserActivity.java") -Raw) -match 'tabs\.restore\(savedTabs\)' -and (Get-Content (Join-Path $app "BrowserActivity.java") -Raw) -match 'Extras\.setSavedTabs') "open browser tabs are saved and restored"
 Assert-True ((Get-Content (Join-Path $app "PdfToolsActivity.java") -Raw) -match 'op\.equals\("merge"\)' -and (Get-Content (Join-Path $app "PdfToolsActivity.java") -Raw) -match 'Extract pages \(split\)') "PDF tools cover batch merge and split"
 Assert-True ((Get-Content (Join-Path $app "Photos.java") -Raw) -match 'void shareMany\(' -and (Get-Content (Join-Path $app "Photos.java") -Raw) -match 'void deleteMany\(' -and (Get-Content (Join-Path $app "Photos.java") -Raw) -match 'void setFavourite\(Activity activity, List<Long> ids') "photo batch actions cover share, delete and favourite"
-$buildYmlText = Get-Content (Join-Path (Split-Path $root -Parent) ".github/workflows/build.yml") -Raw
-Assert-True ($buildYmlText -notmatch '-SplitAbi' -and $buildYmlText -notmatch '-AppBundle' -and $buildYmlText -notmatch 'EverythingMoe-split') "release CI builds only the two APKs"
-
 
 $routeText = Get-Content (Join-Path $app "AudioRoute.java") -Raw
 Assert-True ($routeText -match 'TYPE_WIRED_HEADSET' -and $routeText -match 'TYPE_BLUETOOTH_A2DP' -and $routeText -match 'TYPE_USB_HEADSET' -and $routeText -match 'registerAudioDeviceCallback') "AudioRoute detects wired, Bluetooth and USB audio devices"
@@ -581,6 +584,7 @@ Assert-True ((Get-Content (Join-Path $app "AudioFx.java") -Raw) -match 'AudioRou
 $menusText = Get-Content (Join-Path $app "VideoMenus.java") -Raw
 $subsText2 = Get-Content (Join-Path $app "VideoSubtitles.java") -Raw
 Assert-True ($menusText -match 'void positionMenu\(' -and $menusText -match 'Move up' -and $menusText -match 'Move down' -and $subsText2 -match 'lift:' -and $subsText2 -match 'setTranslationY\(-Ui\.dp\(host, host\.subtitleLift') "subtitles can be moved up and down and the position is saved"
+$buildYmlText = Get-Content (Join-Path (Split-Path $root -Parent) ".github/workflows/build.yml") -Raw
 Assert-True ($buildYmlText -notmatch 'mapping-full\.txt' -and $buildYmlText -notmatch 'mapping-lite\.txt' -and $buildYmlText -match 'lists\.zip' -and $buildYmlText -match 'lists-manifest\.json') "release drops mapping files and keeps the block list pack"
 
 
@@ -634,7 +638,8 @@ Assert-True ($wifiHeader -match 'ManagerUi\.header\(this, ManagerUi\.WIFI' -and 
 # 18. Audit hardening (v1.197): bridge address checks, Wi-Fi bind, lock cooldown, permission flow.
 $netGuardText = Get-Content (Join-Path $app "NetGuard.java") -Raw
 Assert-True ($netGuardText -match 'isSiteLocalAddress' -and $netGuardText -match 'blocked4' -and $netGuardText -match 'getAllByName') "NetGuard rejects local, private and reserved addresses"
-Assert-True ($bridgeText -match 'NetGuard\.publicUrl\(' -and $bridgeText -match 'setInstanceFollowRedirects\(false\)' -and $bridgeText -notmatch 'setInstanceFollowRedirects\(true\)') "userscript requests validate every redirect and block private hosts"
+$pinnedText = Get-Content (Join-Path $app "PinnedHttp.java") -Raw
+Assert-True ($bridgeText -match 'PinnedHttp\.request\(' -and $bridgeText -match 'bridgeAllowed\(' -and $bridgeText -notmatch 'setInstanceFollowRedirects\(true\)' -and $pinnedText -match 'NetGuard\.resolve\(' -and $pinnedText -match 'NetGuard\.publicAddress\(' -and $pinnedText -match 'SSLPeerUnverifiedException') "userscript requests pin DNS, follow @connect and validate every redirect"
 $wifiAudit = Get-Content (Join-Path $app "WifiShareActivity.java") -Raw
 Assert-True ($wifiAudit -match 'createServerSocket\(tryPort, 16, InetAddress\.getByName\(ip\)\)') "Wi-Fi file transfer binds to the Wi-Fi address only"
 $securityAudit = Get-Content (Join-Path $app "Security.java") -Raw
@@ -662,7 +667,19 @@ Assert-True ($webSetupText -match 'setAllowContentAccess\(false\)' -and $browser
 Assert-True ($playbackMgr -match 'Player settings' -and $playbackMgr -match 'PlayerSettingsActivity\.class' -and $playbackMgr -match 'Extras\.setBackgroundPlayback\(this, false\)') "Playback manager opens Player settings and clears background sound when permission is denied"
 Assert-True ($playerAudit -match 'backgroundPlaybackStored' -and $playerAudit -match 'Extras\.setBackgroundPlayback\(this, false\)') "Player settings reconciles the background switch and stored value when notifications are off"
 $testText = Get-Content $testMainPath -Raw
-Assert-True ($testText -match 'Kdf\.derive\(' -and $testText -match 'Kdf\.manual\(' -and $testText -match 'BackupEnvelope\.open\(' -and $testText -match 'SessionCert\.certificate\(' -and $testText -match 'SessionCert\.context\(') "tests cover Kdf, BackupEnvelope and SessionCert"
+Assert-True ($testText -match 'Kdf\.derive\(' -and $testText -match 'Kdf\.manual\(' -and $testText -match 'BackupEnvelope\.open\(' -and $testText -match 'SessionCert\.certificate\(' -and $testText -match 'SessionCert\.context\(' -and $testText -match 'ConnectRules\.allows\(' -and $testText -match 'NetGuard\.resolve\(' -and $testText -match 'ZipAes\.open\(') "tests cover Kdf, BackupEnvelope, SessionCert, ConnectRules, NetGuard and ZipAes"
+$userscriptsAudit = Get-Content (Join-Path $app "Userscripts.java") -Raw
+$connectAudit = Get-Content (Join-Path $app "ConnectRules.java") -Raw
+Assert-True ($userscriptsAudit -match '"connect"' -and $userscriptsAudit -match 'connectAllowed\(' -and $connectAudit -match 'static boolean allows\(' -and $connectAudit -match '"self"') "userscript GM requests follow the @connect allowlist"
+$archivesAudit = Get-Content (Join-Path $app "Archives.java") -Raw
+$zipAesAudit = Get-Content (Join-Path $app "ZipAes.java") -Raw
+$reportAudit = Get-Content (Join-Path $app "ArchiveReport.java") -Raw
+Assert-True ($archivesAudit -match 'ZipAes\.open\(' -and $archivesAudit -match 'interface Problems' -and $zipAesAudit -match 'PBKDF2|Kdf\.derive' -and $zipAesAudit -match 'HmacSHA1' -and $fvText -match 'ArchiveReport\.done\(' -and $reportAudit -match 'could not be read') "archives decode WinZip AES and report skipped entries"
+$pdfAAudit = Get-Content (Join-Path $app "PdfA.java") -Raw
+$pdfKitAudit = Get-Content (Join-Path $app "PdfKit.java") -Raw
+$pdfToolsAudit = Get-Content (Join-Path $app "PdfToolsActivity.java") -Raw
+Assert-True (Test-Path (Join-Path $root "assets/sRGB-v2-micro.icc")) "sRGB ICC profile asset exists"
+Assert-True ($pdfAAudit -match 'PDOutputIntent' -and $pdfAAudit -match 'pdfaid:part' -and $pdfAAudit -match 'pdfaid:conformance' -and $pdfAAudit -match 'getDocument\(\)\.setVersion\(1\.7f\)' -and $pdfToolsAudit -match 'PdfA\.archive\(' -and $pdfKitAudit -notmatch 'if \(rotation == 0\)' -and $pdfKitAudit -match 'tp\.getX\(\)' -and $pdfKitAudit -match 'tp\.getY\(\)') "PDF archive adds PDF/A-2b markers and redaction covers rotated pages"
 
 if ($failed -gt 0) {
     Write-Host "$failed check(s) failed" -ForegroundColor Red

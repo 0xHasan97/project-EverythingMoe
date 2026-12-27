@@ -85,41 +85,61 @@ final class NetGuard {
         return true;
     }
 
-    /** True when a URL is HTTP(S) to a public address, with no embedded credentials. */
-    static boolean publicUrl(String text) {
+    /** A URL and the one checked address a socket must connect to. */
+    static final class Target {
+        URL url;
+        String host;
+        int port;
+        boolean https;
+        InetAddress address;
+    }
+
+    /** Resolves a public HTTP(S) URL once and returns its first checked address. */
+    static Target resolve(String text) {
         if (text == null || text.length() == 0) {
-            return false;
+            return null;
         }
         try {
             URL url = new URL(text);
             String scheme = url.getProtocol();
             if (!"http".equalsIgnoreCase(scheme) && !"https".equalsIgnoreCase(scheme)) {
-                return false;
+                return null;
             }
             if (url.getUserInfo() != null) {
-                return false;
+                return null;
             }
-            String host = url.getHost();
-            if (host == null || blockedHost(host)) {
-                return false;
+            String rawHost = url.getHost();
+            if (rawHost == null || blockedHost(rawHost)) {
+                return null;
             }
-            String lookup = host;
+            String lookup = rawHost;
             if (lookup.startsWith("[") && lookup.endsWith("]")) {
                 lookup = lookup.substring(1, lookup.length() - 1);
             }
             InetAddress[] all = InetAddress.getAllByName(lookup);
             if (all == null || all.length == 0) {
-                return false;
+                return null;
             }
             for (InetAddress address : all) {
                 if (!publicAddress(address)) {
-                    return false;
+                    return null;
                 }
             }
-            return true;
+            Target target = new Target();
+            target.url = url;
+            target.host = lookup.toLowerCase(Locale.US);
+            target.https = "https".equalsIgnoreCase(scheme);
+            target.port = url.getPort() > 0 ? url.getPort() : (target.https ? 443 : 80);
+            target.address = all[0];
+            return target;
         } catch (Exception bad) {
-            return false;
+            return null;
         }
+    }
+
+    /** True when a URL is HTTP(S) to a public address, with no embedded credentials. */
+    static boolean publicUrl(String text) {
+        return resolve(text) != null;
     }
 
     private static boolean blocked4(byte[] bytes, int offset) {

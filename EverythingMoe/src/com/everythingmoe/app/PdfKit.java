@@ -501,8 +501,9 @@ final class PdfKit {
     // ---------------------------------------------------------------- redaction positions
 
     /**
-     * Finds every occurrence of the text on unrotated pages. Each rectangle is
-     * {x, y, width, height} as fractions of the page from its top-left corner.
+     * Finds every occurrence of the text on every page, including rotated pages.
+     * Each rectangle is {x, y, width, height} as fractions of the page as shown
+     * from its top-left corner.
      */
     static List<List<float[]>> findTextRects(File file, String password, String needle)
             throws IOException {
@@ -517,12 +518,15 @@ final class PdfKit {
             for (int p = 1; p <= count; p++) {
                 final List<float[]> rects = new ArrayList<float[]>();
                 PDPage page = doc.getPage(p - 1);
-                int rotation = ((page.getRotation() % 360) + 360) % 360;
-                if (rotation == 0) {
+                {
+                    int rotation = ((page.getRotation() % 360) + 360) % 360;
                     final PDRectangle box = page.getCropBox() == null ? page.getMediaBox()
                             : page.getCropBox();
-                    final float pageWidth = Math.max(1f, box.getWidth());
-                    final float pageHeight = Math.max(1f, box.getHeight());
+                    boolean sideways = rotation == 90 || rotation == 270;
+                    final float pageWidth = Math.max(1f,
+                            sideways ? box.getHeight() : box.getWidth());
+                    final float pageHeight = Math.max(1f,
+                            sideways ? box.getWidth() : box.getHeight());
                     PDFTextStripper stripper = new PDFTextStripper() {
                         @Override
                         protected void writeString(String text, List<TextPosition> positions)
@@ -537,8 +541,8 @@ final class PdfKit {
                                 if (unicode == null) {
                                     unicode = "";
                                 }
-                                float x = tp.getXDirAdj();
-                                float yTop = tp.getYDirAdj() - tp.getHeightDir();
+                                float x = tp.getX();
+                                float yTop = tp.getY() - tp.getHeightDir();
                                 float w = tp.getWidthDirAdj();
                                 float h = tp.getHeightDir();
                                 for (int k = 0; k < Math.max(1, unicode.length()); k++) {

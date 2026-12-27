@@ -1427,7 +1427,6 @@ public class FileViewerActivity extends Activity {
                 .replace('>', '_').replace('|', '_').trim();
         return base.length() == 0 ? "extracted" : base;
     }
-
     private void extractAll() {
         if (extracting || current == null || current.archive == null) {
             return;
@@ -1443,6 +1442,7 @@ public class FileViewerActivity extends Activity {
                 String failure = null;
                 boolean locked = false;
                 File local = null;
+                final List<String> skipped = new ArrayList<String>();
                 try {
                     local = localFile(ext);
                     final String folder = base;
@@ -1454,6 +1454,11 @@ public class FileViewerActivity extends Activity {
                         public OutputStream open(String name) throws Exception {
                             count[0]++;
                             return openExtracted(folder, safeEntry(name));
+                        }
+                    }, new Archives.Problems() {
+                        @Override
+                        public void failed(String name, Throwable error) {
+                            skipped.add(safeEntry(name));
                         }
                     });
                     files = count[0];
@@ -1469,6 +1474,7 @@ public class FileViewerActivity extends Activity {
                 final int count = files;
                 final String error = failure;
                 final boolean needsPassword = locked;
+                final List<String> missed = new ArrayList<String>(skipped);
                 runOnUiThread(new Runnable() {
                     @Override
                     public void run() {
@@ -1481,16 +1487,13 @@ public class FileViewerActivity extends Activity {
                             return;
                         }
                         Toast.makeText(FileViewerActivity.this,
-                                error != null ? error
-                                        : "Extracted " + count + (count == 1 ? " file" : " files")
-                                        + " to Download/" + base,
+                                ArchiveReport.done(count, base, missed, error),
                                 Toast.LENGTH_LONG).show();
                     }
                 });
             }
         }, "em-zip-extract").start();
     }
-
     private static String safeEntry(String name) {
         StringBuilder out = new StringBuilder();
         for (String part : (name == null ? "" : name).replace('\\', '/').split("/")) {

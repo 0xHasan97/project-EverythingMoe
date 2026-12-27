@@ -76,25 +76,43 @@ jobs:
           Add-Content -Path $env:GITHUB_ENV -Value "EVERYTHINGMOE_STORE_PASS=$storePass"
           Add-Content -Path $env:GITHUB_ENV -Value "EVERYTHINGMOE_KEY_PASS=$keyPass"
 
-      - name: Build EverythingMoe.apk (full)
+      - name: Build EverythingMoe.apk and EverythingMoe.aab (full)
         shell: pwsh
-        run: ./EverythingMoe/build.ps1 -AppFlavor full -OutputApk "$PWD/EverythingMoe.apk"
+        run: ./EverythingMoe/build.ps1 -AppFlavor full -AppBundle -OutputApk "$PWD/EverythingMoe.apk"
 
-      - name: Build EverythingMoeLite.apk (lite)
+      - name: Build EverythingMoeLite.apk and EverythingMoeLite.aab (lite)
         shell: pwsh
-        run: ./EverythingMoe/build.ps1 -AppFlavor lite -OutputApk "$PWD/EverythingMoeLite.apk"
+        run: ./EverythingMoe/build.ps1 -AppFlavor lite -AppBundle -OutputApk "$PWD/EverythingMoeLite.apk"
+
+      - name: Build per-ABI APKs
+        shell: pwsh
+        run: |
+          ./EverythingMoe/build.ps1 -AppFlavor full -SplitAbi -OutputApk "$PWD/EverythingMoe-abi.apk"
+          ./EverythingMoe/build.ps1 -AppFlavor lite -SplitAbi -OutputApk "$PWD/EverythingMoeLite-abi.apk"
 
       - name: Verify release signatures
         shell: pwsh
         run: |
           $apksigner = Join-Path $env:ANDROID_HOME "build-tools/36.0.0/apksigner.bat"
           $expected = "5ce13e09155acddf222bd92d670a6200bd6a3fbbc757ab8861bba44c911f6433"
-          foreach ($apk in @("EverythingMoe.apk", "EverythingMoeLite.apk")) {
+          foreach ($apk in @("EverythingMoe.apk", "EverythingMoeLite.apk", "EverythingMoe-abi-arm64-v8a.apk", "EverythingMoeLite-abi-arm64-v8a.apk", "EverythingMoeLite-abi-armeabi-v7a.apk")) {
+            if (-not (Test-Path $apk)) { throw "Missing release APK $apk" }
             $out = & $apksigner verify --print-certs $apk 2>&1
             if ($LASTEXITCODE -ne 0) { throw "$apk failed apksigner verify: $out" }
             $line = ($out | Select-String "Signer #1 certificate SHA-256 digest").Line
             if (-not $line -or ($line -notmatch $expected)) { throw "$apk is not signed with the release key: $line" }
             Write-Host "$apk signed with the release key"
+          }
+          $keytool = Join-Path $env:JAVA_HOME "bin/keytool.exe"
+          if (-not (Test-Path $keytool)) { $keytool = "keytool" }
+          foreach ($bundle in @("EverythingMoe.aab", "EverythingMoeLite.aab")) {
+            if (-not (Test-Path $bundle)) { throw "Missing release bundle $bundle" }
+            $out = & $keytool -printcert -jarfile $bundle 2>&1
+            if ($LASTEXITCODE -ne 0) { throw "$bundle has no signature: $out" }
+            $line = ($out | Select-String "SHA256:").Line
+            $digest = ($line -replace '(?i).*SHA256:\s*', '' -replace '[^0-9A-Fa-f]', '').ToLowerInvariant()
+            if ($digest -ne $expected) { throw "$bundle is not signed with the release key: $line" }
+            Write-Host "$bundle signed with the release key"
           }
 
       - name: Fetch content packs from the previous release
@@ -190,6 +208,8 @@ jobs:
           }
           gh release upload $tag --repo $repo --clobber `
             "EverythingMoe.apk" "EverythingMoeLite.apk" `
+            "EverythingMoe-abi-arm64-v8a.apk" "EverythingMoeLite-abi-arm64-v8a.apk" `
+            "EverythingMoeLite-abi-armeabi-v7a.apk" "EverythingMoe.aab" "EverythingMoeLite.aab" `
             "packs/logos.zip" "packs/accounts.zip" "packs/toolbox-web.zip" "packs/toolbox-manifest.json" `
             "packs/lists.zip" "packs/lists-manifest.json"
           if ($LASTEXITCODE -ne 0) { throw "gh release upload failed" }
@@ -201,6 +221,11 @@ jobs:
           path: |
             EverythingMoe.apk
             EverythingMoeLite.apk
+            EverythingMoe-abi-arm64-v8a.apk
+            EverythingMoeLite-abi-arm64-v8a.apk
+            EverythingMoeLite-abi-armeabi-v7a.apk
+            EverythingMoe.aab
+            EverythingMoeLite.aab
             packs/logos.zip
             packs/accounts.zip
             packs/toolbox-web.zip

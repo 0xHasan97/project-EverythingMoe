@@ -18,8 +18,8 @@ import java.util.regex.Pattern;
 
 /**
  * Tampermonkey style userscripts: the ==UserScript== header is parsed for @match,
- * @exclude, @require and @run-at, and the body runs with a small GM_* API on top of
- * localStorage so values survive between pages.
+ * @exclude, @connect, @require and @run-at, and the body runs with a small GM_* API on top
+ * of localStorage so values survive between pages. GM requests follow @connect.
  */
 final class Userscripts {
 
@@ -35,6 +35,7 @@ final class Userscripts {
         String code = "";
         List<String> matches = new ArrayList<String>();
         List<String> excludes = new ArrayList<String>();
+        List<String> connects = new ArrayList<String>();
         List<String> requires = new ArrayList<String>();
         /** Downloaded @require code, in header order; empty for built-in scripts. */
         List<String> requireCodes = new ArrayList<String>();
@@ -88,6 +89,7 @@ final class Userscripts {
             json.put("updateUrl", updateUrl);
             json.put("matches", new JSONArray(matches));
             json.put("excludes", new JSONArray(excludes));
+            json.put("connects", new JSONArray(connects));
             json.put("requires", new JSONArray(requires));
             json.put("requireCodes", new JSONArray(requireCodes));
             json.put("offSites", new JSONArray(offSites));
@@ -110,6 +112,7 @@ final class Userscripts {
             script.updateUrl = json.optString("updateUrl", "");
             readList(json.optJSONArray("matches"), script.matches);
             readList(json.optJSONArray("excludes"), script.excludes);
+            readList(json.optJSONArray("connects"), script.connects);
             readList(json.optJSONArray("requires"), script.requires);
             readList(json.optJSONArray("requireCodes"), script.requireCodes);
             readList(json.optJSONArray("offSites"), script.offSites);
@@ -223,6 +226,8 @@ final class Userscripts {
                 script.matches.add(value);
             } else if (key.equals("exclude")) {
                 script.excludes.add(value);
+            } else if (key.equals("connect")) {
+                script.connects.add(value);
             } else if (key.equals("require")) {
                 script.requires.add(value);
             } else if (key.equals("run-at")) {
@@ -488,6 +493,23 @@ final class Userscripts {
             return clean;
         }
         return "";
+    }
+
+    /** True when an enabled script on this page allows a GM request to the target URL. */
+    static boolean connectAllowed(Context context, String pageUrl, String targetUrl) {
+        if (context == null || pageUrl == null || targetUrl == null
+                || !Extras.scriptsEnabled(context)) {
+            return false;
+        }
+        for (Script script : load(context)) {
+            if (!script.enabled || !matches(script, pageUrl) || offOnSite(script, pageUrl)) {
+                continue;
+            }
+            if (ConnectRules.allows(pageUrl, targetUrl, script.connects)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** True when any script, enabled or not, matches this page. */

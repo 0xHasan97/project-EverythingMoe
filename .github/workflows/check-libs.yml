@@ -20,3 +20,7 @@ jobs:
       - name: Check library hashes
         shell: pwsh
         run: ./EverythingMoe/check-libs.ps1
+
+      - name: Check dependency advisories
+        shell: pwsh
+        run: ./EverythingMoe/check-advisories.ps1

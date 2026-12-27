@@ -130,6 +130,9 @@ import android.widget.EditText;
     boolean httpUrl(String url) { return site.httpUrl(url); }
     boolean validBridgeToken(String token) { return site.validBridgeToken(token); }
     boolean trustedForDownload() { return site.trustedForDownload(); }
+    boolean bridgeAllowed(String url) {
+        return Userscripts.connectAllowed(this, pageUrl, url);
+    }
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
