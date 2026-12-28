@@ -88,6 +88,7 @@ final class CallManager {
     private CallMp4 mp4;
     private int previewWidth = 640;
     private int previewHeight = 480;
+    private int notedSecond = -1;
 
     CallManager(CallActivity host, CallSession session) {
         this.host = host;
@@ -144,6 +145,7 @@ final class CallManager {
         video = wantsVideo;
         state = 1;
         screen();
+        CallNotify.ongoingCall(host, host.callDisplayName(), wantsVideo, "Calling\u2026");
         byte[] mode = new byte[1];
         mode[0] = (byte) (wantsVideo ? 1 : 0);
         send('O', mode);
@@ -237,6 +239,7 @@ final class CallManager {
                         video = data.length > 0 && data[0] == 1;
                         state = 2;
                         screen();
+                        CallNotify.incomingCall(host, host.callDisplayName(), video);
                         timeout();
                     } else {
                         send('D', new byte[0]);
@@ -436,6 +439,11 @@ final class CallManager {
             status = "Incoming";
         } else {
             status = String.format(Locale.US, "%02d:%02d", seconds / 60, seconds % 60);
+            int section = (int) (seconds / 3L);
+            if (section != notedSecond) {
+                notedSecond = section;
+                CallNotify.ongoingCall(host, host.callDisplayName(), video, status);
+            }
         }
         info.setText("Offline " + mode + " Call \u00b7 " + status);
         long recSeconds = (now - recBegan) / 1000L;
@@ -461,6 +469,9 @@ final class CallManager {
     private void connected() {
         state = 3;
         began = System.currentTimeMillis();
+        notedSecond = -1;
+        CallNotify.clearIncoming(host);
+        CallNotify.ongoingCall(host, host.callDisplayName(), video, "Connected");
         peerRec = false;
         myRec = false;
         camOff = false;
@@ -802,6 +813,7 @@ final class CallManager {
         self = null;
         buttons = null;
         line = null;
+        CallNotify.cancelCall(host);
         host.addCallEvent(event);
         host.say(event);
     }

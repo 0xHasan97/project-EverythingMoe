@@ -2,7 +2,7 @@
 
 Source: <https://github.com/0xHasan97/project-apps/tree/main/EverythingMoe>. Signed APKs,
 App Bundles and content packs are on the
-[v1.202 release](https://github.com/0xHasan97/project-apps/releases/tag/v1.202).
+[v1.203 release](https://github.com/0xHasan97/project-apps/releases/tag/v1.203).
 
 A native Android directory of streaming and reading sites, with an in-app browser,
 media player, document tools and an offline file toolbox. There is no Gradle build and no

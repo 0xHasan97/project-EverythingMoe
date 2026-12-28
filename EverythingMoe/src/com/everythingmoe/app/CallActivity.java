@@ -93,6 +93,7 @@ public class CallActivity extends Activity implements CallSession.Listener {
     private static final int REQ_VOICE = 12;
     private static final int REQ_CAMERA = 13;
     private static final int REQ_AVATAR = 15;
+    private static final int REQ_NOTIFY = 18;
 
     static volatile CallActivity active;
 
@@ -114,6 +115,10 @@ public class CallActivity extends Activity implements CallSession.Listener {
     private WindowManager.LayoutParams overlayParams;
     private FrameLayout bubbleView;
     private WindowManager.LayoutParams bubbleParams;
+    private TextView bubbleBadge;
+    private String bubblePeer = "";
+    private int bubbleUnread;
+    private boolean resumed;
     private int profilesSeen;
     private boolean floating;
     private boolean bubbling;
@@ -209,6 +214,9 @@ public class CallActivity extends Activity implements CallSession.Listener {
         registerReceiver(receiver, filter);
         receiverOn = true;
         render();
+        if (Build.VERSION.SDK_INT >= 33 && !Extras.notificationsAllowed(this)) {
+            requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, REQ_NOTIFY);
+        }
     }
 
     @Override
@@ -218,6 +226,7 @@ public class CallActivity extends Activity implements CallSession.Listener {
         if (floating) {
             dock();
         }
+        handleIntent(intent);
     }
 
     @Override
@@ -225,6 +234,7 @@ public class CallActivity extends Activity implements CallSession.Listener {
         super.onResume();
         aliveFlag = true;
         active = this;
+        resumed = true;
         cancelBackgroundStop();
         stopKeepService();
         if (paintedTheme != Themes.stamp(this)) {
@@ -234,6 +244,7 @@ public class CallActivity extends Activity implements CallSession.Listener {
         if (floating) {
             dock();
         }
+        handleIntent(getIntent());
         int profileVersion = Profiles.version(this);
         if (profileVersion != profilesSeen) {
             profilesSeen = profileVersion;
@@ -267,6 +278,7 @@ public class CallActivity extends Activity implements CallSession.Listener {
 
     @Override
     protected void onPause() {
+        resumed = false;
         super.onPause();
         if (!floating && session != null && session.running()) {
             startKeepService();
@@ -499,11 +511,63 @@ public class CallActivity extends Activity implements CallSession.Listener {
         if (!alive()) {
             return;
         }
+        if (shownId.length() > 0 && !bubbling && (resumed || floating)) {
+            CallNotify.cancelMessage(this, shownId);
+        }
         if (shownId.length() > 0 && chatList != null) {
             refreshChat();
         } else if (!profileOpen) {
             render();
         }
+    }
+
+    @Override
+    public void onIncoming(byte kind, byte[] payload) {
+        if (!alive()) {
+            return;
+        }
+        String id = session.peerId();
+        if (id.length() == 0) {
+            return;
+        }
+        boolean viewing = !bubbling && shownId.equals(id) && (resumed || floating);
+        if (viewing) {
+            CallNotify.cancelMessage(this, id);
+            return;
+        }
+        String name = session.peerName();
+        String preview = CallSession.preview(kind, payload);
+        CallNotify.message(this, id, name, preview);
+        if (bubbling) {
+            alertBubble(id);
+            return;
+        }
+        if (!resumed && !floating && session.chatHead()
+                && Settings.canDrawOverlays(this) && wm != null) {
+            shownId = id;
+            profileOpen = false;
+            render();
+            floatUp();
+            bubbleUp();
+            bubbleUnread = 1;
+            fillBubble();
+        }
+    }
+
+    /** Updates the chat-head avatar, unread badge and open chat when a new person writes. */
+    private void alertBubble(String id) {
+        if (bubbleView == null) {
+            return;
+        }
+        if (!id.equals(bubblePeer)) {
+            bubblePeer = id;
+            shownId = id;
+            bubbleUnread = 1;
+            render();
+        } else {
+            bubbleUnread++;
+        }
+        fillBubble();
     }
 
     @Override
@@ -997,11 +1061,45 @@ public class CallActivity extends Activity implements CallSession.Listener {
         }
     }
 
+    private void handleIntent(Intent intent) {
+        if (intent == null) {
+            return;
+        }
+        String action = intent.getStringExtra(CallNotify.EXTRA_ACTION);
+        if (action != null) {
+            intent.removeExtra(CallNotify.EXTRA_ACTION);
+            if (floating) {
+                front();
+                dock();
+            }
+            if ("accept".equals(action)) {
+                calls.accept();
+            } else if ("decline".equals(action)) {
+                calls.end(true);
+            }
+        }
+        String peer = intent.getStringExtra(CallNotify.EXTRA_PEER);
+        if (peer != null && peer.length() > 0) {
+            intent.removeExtra(CallNotify.EXTRA_PEER);
+            if (floating) {
+                front();
+                dock();
+            }
+            shownId = CallUtil.safeId(peer);
+            profileOpen = false;
+            CallNotify.cancelMessage(this, shownId);
+            if (alive()) {
+                render();
+            }
+        }
+    }
+
     private void linkOptions() {
         Pop sheet = Pop.of(this).heading("Background & auto connect");
         sheet.body("Auto reconnect opens the link again to the last saved phone and skips "
                 + "the six-byte code with its encrypted key. The timer closes the link after "
-                + "you leave this screen.");
+                + "you leave this screen. Messages and calls show on notifications. A new "
+                + "message can also show a chat head like Messenger.");
         sheet.action("Auto reconnect: " + (session.autoReconnect() ? "On" : "Off"),
                 Ui.ACCENT, new Runnable() {
                     @Override
@@ -1009,6 +1107,17 @@ public class CallActivity extends Activity implements CallSession.Listener {
                         session.setAutoReconnect(!session.autoReconnect());
                         say(session.autoReconnect()
                                 ? "Auto reconnect is on." : "Auto reconnect is off.");
+                        render();
+                    }
+                });
+        sheet.action("Chat head on new message: " + (session.chatHead() ? "On" : "Off"),
+                Ui.ACCENT, new Runnable() {
+                    @Override
+                    public void run() {
+                        session.setChatHead(!session.chatHead());
+                        say(session.chatHead()
+                                ? "Chat head on new message is on."
+                                : "Chat head on new message is off.");
                         render();
                     }
                 });
@@ -1464,6 +1573,7 @@ public class CallActivity extends Activity implements CallSession.Listener {
     private void renderChat() {
         stopVoicePlay();
         final String id = shownId;
+        CallNotify.cancelMessage(this, id);
         final String name = session.displayName(id);
         LinearLayout page = column();
         page.setBackground(Ui.background(this));
@@ -2049,6 +2159,12 @@ public class CallActivity extends Activity implements CallSession.Listener {
     @Override
     public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == REQ_NOTIFY) {
+            if (grantResults.length == 0 || grantResults[0] != PackageManager.PERMISSION_GRANTED) {
+                say("Notifications are off. Allow them in Settings to see messages and calls.");
+            }
+            return;
+        }
         if (requestCode == REQ_PERMISSION_FIND) {
             if (grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
                 find();
@@ -3094,10 +3210,15 @@ public class CallActivity extends Activity implements CallSession.Listener {
         }
         hideKeyboard();
         Intent floatService = new Intent(this, CallFloatService.class);
-        if (Build.VERSION.SDK_INT >= 26) {
-            startForegroundService(floatService);
-        } else {
-            startService(floatService);
+        try {
+            if (Build.VERSION.SDK_INT >= 26) {
+                startForegroundService(floatService);
+            } else {
+                startService(floatService);
+            }
+        } catch (Exception e) {
+            say("Floating chat could not start in the background.");
+            return;
         }
         shell.removeView(content);
         overlayBox = new FrameLayout(this);
@@ -3197,18 +3318,19 @@ public class CallActivity extends Activity implements CallSession.Listener {
             }
         }
         bubbling = true;
-        final int size = dp(60);
+        bubblePeer = shownId.length() > 0 ? shownId
+                : (session.peerId().length() > 0 ? session.peerId()
+                : (session.lastPeerId().length() > 0 ? session.lastPeerId()
+                : session.recentChatId()));
+        if (shownId.length() == 0 && bubblePeer.length() > 0) {
+            shownId = bubblePeer;
+            profileOpen = false;
+            render();
+        }
+        bubbleUnread = 0;
+        final int size = dp(64);
         bubbleView = new FrameLayout(this);
-        bubbleView.setContentDescription("Open floating chat");
-        bubbleView.setBackground(Ui.circle(Ui.ACCENT, 30f));
-        ImageView icon = new ImageView(this);
-        icon.setImageResource(R.drawable.ic_chat);
-        icon.setColorFilter(Ui.ON_ACCENT);
-        icon.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        int pad = dp(15);
-        icon.setPadding(pad, pad, pad, pad);
-        bubbleView.addView(icon, new FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        fillBubble();
 
         DisplayMetrics metrics = getResources().getDisplayMetrics();
         final int screenWidth = metrics.widthPixels;
@@ -3258,6 +3380,11 @@ public class CallActivity extends Activity implements CallSession.Listener {
                 }
                 if (event.getActionMasked() == MotionEvent.ACTION_UP) {
                     if (moved) {
+                        if (bubbleParams.y > screenHeight - dp(110)) {
+                            front();
+                            dock();
+                            return true;
+                        }
                         bubbleParams.x = bubbleParams.x + size / 2 < screenWidth / 2
                                 ? 0 : Math.max(0, screenWidth - size);
                         wm.updateViewLayout(bubbleView, bubbleParams);
@@ -3273,7 +3400,31 @@ public class CallActivity extends Activity implements CallSession.Listener {
             }
         });
         wm.addView(bubbleView, bubbleParams);
-        say("Chat head is on. Tap it to open the floating window, or hold it to dock.");
+        say("Chat head is on. Tap it to open the chat, drag it to the sides, hold or drop it low to dock.");
+    }
+
+    /** Draws the peer photo and unread badge inside the chat-head bubble. */
+    private void fillBubble() {
+        if (bubbleView == null) {
+            return;
+        }
+        bubbleView.removeAllViews();
+        String id = bubblePeer;
+        String name = session.displayName(id);
+        bubbleView.setContentDescription("Chat head " + name
+                + (bubbleUnread > 0 ? ", " + bubbleUnread + " new message" : ""));
+        bubbleView.setBackground(Ui.circle(Ui.ACCENT, 32f));
+        View photo = face(session.storedPhoto(id), name, 58);
+        bubbleView.addView(photo, new FrameLayout.LayoutParams(dp(58), dp(58), Gravity.CENTER));
+        bubbleBadge = text(bubbleUnread > 99 ? "99+" : String.valueOf(bubbleUnread),
+                10f, 0xFFFFFFFF, true);
+        bubbleBadge.setGravity(Gravity.CENTER);
+        bubbleBadge.setSingleLine(true);
+        bubbleBadge.setBackground(Ui.circle(Ui.RED, 11f));
+        bubbleBadge.setPadding(dp(2), 0, dp(2), 0);
+        bubbleBadge.setVisibility(bubbleUnread > 0 ? View.VISIBLE : View.GONE);
+        bubbleView.addView(bubbleBadge, new FrameLayout.LayoutParams(
+                dp(24), dp(24), Gravity.TOP | Gravity.END));
     }
 
     /** Opens the floating window again from the chat-head bubble. */
@@ -3293,6 +3444,18 @@ public class CallActivity extends Activity implements CallSession.Listener {
             bubbleView = null;
         }
         bubbleParams = null;
+        bubbleBadge = null;
+        bubbleUnread = 0;
+        String openId = bubblePeer;
+        bubblePeer = "";
+        if (openId.length() > 0 && !openId.equals(shownId)) {
+            shownId = openId;
+            profileOpen = false;
+            if (alive()) {
+                render();
+            }
+        }
+        CallNotify.cancelMessage(this, shownId);
         if (overlayBox != null && overlayParams != null && wm != null) {
             DisplayMetrics metrics = getResources().getDisplayMetrics();
             overlayParams.x = Math.max(0, Math.min(metrics.widthPixels - dp(40), overlayParams.x));
@@ -3332,6 +3495,9 @@ public class CallActivity extends Activity implements CallSession.Listener {
             bubbleView = null;
         }
         bubbleParams = null;
+        bubbleBadge = null;
+        bubblePeer = "";
+        bubbleUnread = 0;
         if (overlayBox != null) {
             overlayBox.removeView(content);
             if (overlayBox.getParent() != null && wm != null) {

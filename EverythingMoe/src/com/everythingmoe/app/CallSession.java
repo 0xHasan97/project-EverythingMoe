@@ -80,6 +80,7 @@ final class CallSession {
         void onVerify(String code);
         void onProfileChanged();
         void onChatChanged();
+        void onIncoming(byte kind, byte[] payload);
         void onFrame(byte[] jpeg);
         void onCall(byte[] payload);
         void onScreenSent();
@@ -330,6 +331,42 @@ final class CallSession {
     void setTimeoutMinutes(int minutes) {
         prefs.edit().putInt("idle_timeout", Math.max(0, minutes)).apply();
         backupSoon();
+    }
+
+    boolean chatHead() {
+        return prefs.getBoolean("chat_head", true);
+    }
+
+    void setChatHead(boolean on) {
+        prefs.edit().putBoolean("chat_head", on).apply();
+        backupSoon();
+    }
+
+    /** Short text for a message notification. */
+    static String preview(byte kind, byte[] payload) {
+        if (payload == null) {
+            return "New message";
+        }
+        if (kind == TEXT) {
+            String value = str(payload).replace('\n', ' ').trim();
+            if (value.length() > 80) {
+                value = value.substring(0, 80) + "\u2026";
+            }
+            return value.length() == 0 ? "New message" : value;
+        }
+        if (kind == PHOTO) {
+            return "Photo";
+        }
+        if (kind == VOICE) {
+            return "Voice message";
+        }
+        String value = str(payload);
+        int cut = value.indexOf('\n');
+        String name = cut >= 0 ? value.substring(cut + 1) : new File(value).getName();
+        if (name.length() == 0) {
+            name = "file";
+        }
+        return "File: " + name;
     }
 
     String connAddr() {
@@ -1278,6 +1315,9 @@ final class CallSession {
         main.post(new Runnable() {
             @Override
             public void run() {
+                if (!out && kind != EVENT) {
+                    listener.onIncoming(kind, payload);
+                }
                 listener.onChatChanged();
             }
         });
@@ -1333,6 +1373,20 @@ final class CallSession {
             }
         }
         return result;
+    }
+
+    /** Id of the chat file that changed last, for the chat head when no chat is open. */
+    String recentChatId() {
+        String best = "";
+        long stamp = -1L;
+        for (String id : chatIds()) {
+            long time = new File(dir, "chat_" + id).lastModified();
+            if (time > stamp) {
+                stamp = time;
+                best = id;
+            }
+        }
+        return best;
     }
 
     Set<String> chatIds() {
