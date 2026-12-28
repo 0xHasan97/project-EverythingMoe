@@ -54,6 +54,7 @@ import java.util.concurrent.LinkedBlockingQueue;
 
 import javax.crypto.Cipher;
 import javax.crypto.KeyAgreement;
+import javax.crypto.Mac;
 import javax.crypto.KeyGenerator;
 import javax.crypto.SecretKey;
 import javax.crypto.spec.GCMParameterSpec;
@@ -100,6 +101,11 @@ final class CallSession {
         String name;
     }
 
+    private static final class VideoFrame {
+        byte[] payload;
+        Runnable after;
+    }
+
     static final String CHAT_KEY_ALIAS = "em_call_history";
     private static final int MAX_FRAME = 1048576;
     private static final int CHUNK = 262144;
@@ -118,6 +124,8 @@ final class CallSession {
     private final Object logLock = new Object();
     private final LinkedBlockingQueue<Runnable> sendQueue = new LinkedBlockingQueue<Runnable>();
     private final LinkedBlockingQueue<Runnable> streamQueue = new LinkedBlockingQueue<Runnable>();
+    private final LinkedBlockingQueue<VideoFrame> videoQueue =
+            new LinkedBlockingQueue<VideoFrame>(1);
     private final SecureRandom random = new SecureRandom();
     private final SimpleDateFormat shortDate = new SimpleDateFormat("d MMM", Locale.US);
 
@@ -127,6 +135,11 @@ final class CallSession {
     private volatile boolean host;
     private volatile boolean creator;
     private volatile boolean screenInFlight;
+    private volatile boolean verifyShown;
+    private volatile boolean pairProofSent;
+    private volatile boolean profileSent;
+    private String verifyCode = "";
+    private volatile long lastActive = System.currentTimeMillis();
     private volatile SecretKeySpec key;
     private volatile Socket sock;
     private volatile ServerSocket server;
@@ -186,6 +199,29 @@ final class CallSession {
                 drain(streamQueue);
             }
         }, "call-file").start();
+        Bg.thread(new Runnable() {
+            @Override
+            public void run() {
+                while (true) {
+                    try {
+                        VideoFrame frame = videoQueue.take();
+                        try {
+                            if (ok) {
+                                put((byte) 75, frame.payload, frame.payload.length);
+                            }
+                        } catch (Exception e) {
+                            status("Send failed. Reconnect and try again.");
+                        } finally {
+                            if (frame.after != null) {
+                                frame.after.run();
+                            }
+                        }
+                    } catch (InterruptedException stop) {
+                        return;
+                    }
+                }
+            }
+        }, "call-video").start();
     }
 
     private void drain(LinkedBlockingQueue<Runnable> queue) {
@@ -241,6 +277,59 @@ final class CallSession {
 
     void setConnAddr(String address) {
         connAddr = address == null ? "" : address;
+        if (connAddr.length() > 0) {
+            prefs.edit().putString("last_addr", connAddr).apply();
+        }
+    }
+
+    String lastPeerId() {
+        return prefs.getString("last_peer", "");
+    }
+
+    String lastPeerAddress() {
+        String value = prefs.getString("last_addr", "");
+        if (value == null || value.length() == 0) {
+            String id = lastPeerId();
+            if (id.length() > 0) {
+                value = savedAddress(id);
+            }
+        }
+        return value == null ? "" : value;
+    }
+
+    String myId() {
+        String id = prefs.getString("my_id", "");
+        if (id == null || id.length() == 0) {
+            id = UUID.randomUUID().toString();
+            prefs.edit().putString("my_id", id).apply();
+        }
+        return id;
+    }
+
+    boolean autoReconnect() {
+        return prefs.getBoolean("auto_reconnect", true);
+    }
+
+    void setAutoReconnect(boolean on) {
+        prefs.edit().putBoolean("auto_reconnect", on).apply();
+        backupSoon();
+    }
+
+    int timeoutMinutes() {
+        return prefs.getInt("idle_timeout", 0);
+    }
+
+    String timeoutLabel() {
+        int minutes = timeoutMinutes();
+        if (minutes <= 0) {
+            return "Off";
+        }
+        return minutes + " min";
+    }
+
+    void setTimeoutMinutes(int minutes) {
+        prefs.edit().putInt("idle_timeout", Math.max(0, minutes)).apply();
+        backupSoon();
     }
 
     String connAddr() {
@@ -279,6 +368,11 @@ final class CallSession {
             peerReady = false;
             creator = false;
             screenInFlight = false;
+            verifyShown = false;
+            pairProofSent = false;
+            profileSent = false;
+            verifyCode = "";
+            lastActive = System.currentTimeMillis();
             key = null;
             sent = 0;
             got = 0;
@@ -414,14 +508,21 @@ final class CallSession {
             digest.update(host ? theirs : mine);
             byte[] session = digest.digest();
             sid = session;
-            final String code = String.format(Locale.US, "%02X%02X %02X%02X %02X%02X",
+            verifyCode = String.format(Locale.US, "%02X%02X %02X%02X %02X%02X",
                     session[0], session[1], session[2], session[3], session[4], session[5]);
-            main.post(new Runnable() {
+            verifyShown = false;
+            pairProofSent = false;
+            profileSent = false;
+            lastActive = System.currentTimeMillis();
+            sendProfile();
+            main.postDelayed(new Runnable() {
                 @Override
                 public void run() {
-                    listener.onVerify(code);
+                    if (!ok) {
+                        showVerifyIfNeeded();
+                    }
                 }
-            });
+            }, 2500L);
 
             while (running) {
                 int total = inStream.readInt();
@@ -459,6 +560,21 @@ final class CallSession {
             });
         } else if (type == 73) {
             peerProfile(data);
+        } else if (type == 88) {
+            if (!ok && sid != null && peerId.length() > 0) {
+                String secret = pairSecret(peerId);
+                String token = str(data);
+                if (secret.length() > 0 && token.length() > 0) {
+                    try {
+                        String expected = pairToken(secret, sid);
+                        if (MessageDigest.isEqual(utf(expected), utf(token))) {
+                            autoVerify();
+                        }
+                    } catch (Exception e) {
+                        // A damaged proof leaves the code check as the fallback.
+                    }
+                }
+            }
         } else if (type == 82) {
             peerReady = true;
             main.post(new Runnable() {
@@ -469,6 +585,7 @@ final class CallSession {
             });
         } else if (type == 75) {
             if (ok) {
+                lastActive = System.currentTimeMillis();
                 listener.onCall(data);
             }
         } else if (type == 83) {
@@ -546,6 +663,109 @@ final class CallSession {
         });
     }
 
+    /** The other phone could not prove a saved pairing key: show the code check. */
+    private void showVerifyIfNeeded() {
+        if (!running || ok || verifyShown || verifyCode.length() == 0) {
+            return;
+        }
+        verifyShown = true;
+        main.post(new Runnable() {
+            @Override
+            public void run() {
+                if (running && !ok) {
+                    listener.onVerify(verifyCode);
+                }
+            }
+        });
+    }
+
+    private String pairSecret(String rawId) {
+        String id = CallUtil.safeId(rawId);
+        if (id.length() == 0) {
+            return "";
+        }
+        String sealed = prefs.getString("pk_" + id, "");
+        if (sealed == null || sealed.length() == 0) {
+            return "";
+        }
+        try {
+            return CallBackup.unsealText(app, sealed);
+        } catch (Exception e) {
+            return "";
+        }
+    }
+
+    private void storePairSecret(String rawId, String secret) {
+        String id = CallUtil.safeId(rawId);
+        if (id.length() == 0 || secret == null || secret.length() == 0) {
+            return;
+        }
+        try {
+            prefs.edit().putString("pk_" + id, CallBackup.sealText(app, secret)).apply();
+            backupSoon();
+        } catch (Exception e) {
+            // Without a stored key the six-byte code check keeps working.
+        }
+    }
+
+    private static String pairToken(String secret, byte[] sessionId) throws Exception {
+        Mac mac = Mac.getInstance("HmacSHA256");
+        mac.init(new SecretKeySpec(utf(secret), "HmacSHA256"));
+        return Base64.encodeToString(mac.doFinal(
+                utf("pair:" + Base64.encodeToString(sessionId, Base64.NO_WRAP))), Base64.NO_WRAP);
+    }
+
+    private String newPairSecret() {
+        if (sid == null) {
+            return "";
+        }
+        try {
+            MessageDigest digest = MessageDigest.getInstance("SHA-256");
+            return Base64.encodeToString(digest.digest(
+                    utf("EverythingMoePair:" + Base64.encodeToString(sid, Base64.NO_WRAP))),
+                    Base64.NO_WRAP);
+        } catch (Exception e) {
+            return "";
+        }
+    }
+
+    private void sendPairProof() {
+        if (pairProofSent || sid == null || peerId.length() == 0) {
+            return;
+        }
+        String secret = pairSecret(peerId);
+        if (secret.length() == 0) {
+            return;
+        }
+        try {
+            pairProofSent = true;
+            sendSmall((byte) 88, utf(pairToken(secret, sid)), null);
+        } catch (Exception e) {
+            pairProofSent = false;
+        }
+    }
+
+    /** A trusted phone proved its saved key for this session: finish without the code popup. */
+    private void autoVerify() {
+        if (ok || !running || key == null) {
+            return;
+        }
+        ok = true;
+        lastActive = System.currentTimeMillis();
+        if (!profileSent) {
+            sendProfile();
+        }
+        proveOwner();
+        sendSmall((byte) 82, new byte[0], null);
+        status("Reconnected securely. No internet is used.");
+        main.post(new Runnable() {
+            @Override
+            public void run() {
+                listener.onConnectionChanged();
+            }
+        });
+    }
+
     /** Sends the answer to the six-byte code check. */
     void verify(boolean same) {
         if (!same || key == null) {
@@ -553,7 +773,18 @@ final class CallSession {
             return;
         }
         ok = true;
-        sendProfile();
+        lastActive = System.currentTimeMillis();
+        if (peerId.length() > 0) {
+            String fresh = newPairSecret();
+            if (fresh.length() > 0) {
+                storePairSecret(peerId, fresh);
+                pairProofSent = false;
+            }
+        }
+        if (!profileSent) {
+            sendProfile();
+        }
+        sendPairProof();
         proveOwner();
         sendSmall((byte) 82, new byte[0], null);
         status("Connected and encrypted. No internet is used.");
@@ -583,6 +814,7 @@ final class CallSession {
             status("Not connected yet.");
             return;
         }
+        lastActive = System.currentTimeMillis();
         final byte[] data = utf(text);
         sendQueue.offer(new Runnable() {
             @Override
@@ -602,7 +834,32 @@ final class CallSession {
         byte[] payload = new byte[data.length + 1];
         payload[0] = control;
         System.arraycopy(data, 0, payload, 1, data.length);
+        lastActive = System.currentTimeMillis();
         sendSmall((byte) 75, payload, null);
+    }
+
+    /** Sends one camera frame on its own queue; a slow frame is dropped, not queued. */
+    void sendVideo(byte[] jpeg, final Runnable after) {
+        if (!ok || jpeg == null || jpeg.length == 0) {
+            if (after != null) {
+                after.run();
+            }
+            return;
+        }
+        lastActive = System.currentTimeMillis();
+        byte[] payload = new byte[jpeg.length + 1];
+        payload[0] = 'V';
+        System.arraycopy(jpeg, 0, payload, 1, jpeg.length);
+        VideoFrame frame = new VideoFrame();
+        frame.payload = payload;
+        frame.after = after;
+        if (!videoQueue.offer(frame)) {
+            VideoFrame dropped = videoQueue.poll();
+            if (dropped != null && dropped.after != null) {
+                dropped.after.run();
+            }
+            videoQueue.offer(frame);
+        }
     }
 
     /** Queues one screen frame. An empty array tells the other phone to close the viewer. */
@@ -648,6 +905,7 @@ final class CallSession {
             if (photo != null && photo.length > 0) {
                 json.put("photo", Base64.encodeToString(photo, Base64.NO_WRAP));
             }
+            profileSent = true;
             sendSmall((byte) 73, utf(json.toString()), null);
         } catch (Exception e) {
             // A profile that cannot be built is sent again after the next save.
@@ -665,6 +923,14 @@ final class CallSession {
                 return;
             }
             peerId = id;
+            if (ok && pairSecret(peerId).length() == 0) {
+                String fresh = newPairSecret();
+                if (fresh.length() > 0) {
+                    storePairSecret(peerId, fresh);
+                    pairProofSent = false;
+                    sendPairProof();
+                }
+            }
             peerName = json.optString("name", "Friend");
             if (peerName.length() == 0) {
                 peerName = "Friend";
@@ -678,8 +944,10 @@ final class CallSession {
                 editor.putString("p_" + keyName, peerName);
             }
             editor.putString("hn_" + id, peerName);
+            editor.putString("last_peer", id);
             if (connAddr != null && connAddr.length() > 0) {
                 editor.putString("ha_" + id, connAddr);
+                editor.putString("last_addr", connAddr);
             }
             editor.apply();
             if (peerPhoto != null && peerPhoto.length > 0) {
@@ -694,6 +962,22 @@ final class CallSession {
                 @Override
                 public void run() {
                     listener.onProfileChanged();
+                    if (!ok && running) {
+                        final String pairId = id;
+                        if (pairSecret(pairId).length() > 0) {
+                            sendPairProof();
+                            main.postDelayed(new Runnable() {
+                                @Override
+                                public void run() {
+                                    if (!ok) {
+                                        showVerifyIfNeeded();
+                                    }
+                                }
+                            }, 2500L);
+                        } else {
+                            showVerifyIfNeeded();
+                        }
+                    }
                 }
             });
         } catch (Exception e) {
@@ -971,6 +1255,7 @@ final class CallSession {
             content = Base64.encodeToString(utf(path + "\n" + name), Base64.NO_WRAP);
         }
         long time = System.currentTimeMillis();
+        lastActive = time;
         synchronized (logLock) {
             try {
                 FileWriter writer = new FileWriter(new File(dir, "chat_" + id), true);
@@ -1155,6 +1440,48 @@ final class CallSession {
         });
     }
 
+    /** Deletes the chat history, peer picture and saved chat attachments for one phone. */
+    void deleteChat(String rawId) {
+        final String id = CallUtil.safeId(rawId);
+        if (id.length() == 0) {
+            return;
+        }
+        List<Entry> list = entries(id);
+        for (Entry entry : list) {
+            if (entry.kind == EVENT || entry.kind == TEXT || entry.path.length() == 0) {
+                continue;
+            }
+            File file = new File(entry.path);
+            if (isInside(dir, file) && !isInside(recDir, file)) {
+                file.delete();
+            }
+        }
+        new File(dir, "chat_" + id).delete();
+        new File(dir, "hp_" + id).delete();
+        String address = savedAddress(id);
+        SharedPreferences.Editor editor = prefs.edit().remove("hn_" + id).remove("ha_" + id);
+        if (address != null) {
+            editor.remove("p_" + CallUtil.addressKey(address));
+            if (address.equals(prefs.getString("last_addr", ""))) {
+                editor.remove("last_addr");
+            }
+        }
+        if (id.equals(prefs.getString("last_peer", ""))) {
+            editor.remove("last_peer");
+        }
+        editor.apply();
+        backupSoon();
+        if (peerId.equals(id)) {
+            peerId = "";
+        }
+        main.post(new Runnable() {
+            @Override
+            public void run() {
+                listener.onChatChanged();
+            }
+        });
+    }
+
     Set<String> blocked() {
         return new HashSet<String>(prefs.getStringSet("blocked", new HashSet<String>()));
     }
@@ -1198,6 +1525,10 @@ final class CallSession {
             peerPhoto = null;
             peerBio = "";
             peerId = "";
+            verifyShown = false;
+            pairProofSent = false;
+            profileSent = false;
+            verifyCode = "";
         }
         if (had) {
             main.post(new Runnable() {

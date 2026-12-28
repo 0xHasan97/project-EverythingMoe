@@ -118,6 +118,20 @@ final class CallBackup {
         SharedPreferences prefs = context.getSharedPreferences("call_prefs", Context.MODE_PRIVATE);
         JSONObject prefsOut = new JSONObject();
         for (Map.Entry<String, ?> entry : prefs.getAll().entrySet()) {
+            if (entry.getKey().startsWith("pk_") && entry.getValue() instanceof String) {
+                String sealed = (String) entry.getValue();
+                if (sealed.length() > 0) {
+                    try {
+                        JSONObject encoded = Backup.encode(unsealText(context, sealed));
+                        if (encoded != null) {
+                            prefsOut.put(entry.getKey(), encoded);
+                        }
+                    } catch (Exception e) {
+                        // A pairing key that cannot be opened stays out of the backup.
+                    }
+                }
+                continue;
+            }
             JSONObject encoded = Backup.encode(entry.getValue());
             if (encoded != null) {
                 prefsOut.put(entry.getKey(), encoded);
@@ -297,7 +311,19 @@ final class CallBackup {
             while (keys.hasNext()) {
                 String key = keys.next();
                 JSONObject encoded = prefsIn.optJSONObject(key);
-                if (encoded != null) {
+                if (encoded == null) {
+                    continue;
+                }
+                if (key.startsWith("pk_") && "s".equals(encoded.optString("t"))) {
+                    String plain = encoded.optString("v");
+                    if (plain.length() > 0) {
+                        try {
+                            editor.putString(key, sealText(context, plain));
+                        } catch (Exception e) {
+                            // Skip a pairing key that cannot be sealed on this phone.
+                        }
+                    }
+                } else {
                     Backup.putEncoded(editor, key, encoded);
                 }
             }

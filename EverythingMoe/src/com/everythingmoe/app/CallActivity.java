@@ -121,6 +121,10 @@ public class CallActivity extends Activity implements CallSession.Listener {
     private boolean queueOffered;
     private boolean frameBusy;
     private boolean casting;
+    private boolean manualDisconnect;
+    private boolean autoAttempting;
+    private long lastAutoTry;
+    private Runnable backgroundStop;
     private volatile boolean castInFlight;
     private volatile boolean aliveFlag = true;
 
@@ -221,6 +225,8 @@ public class CallActivity extends Activity implements CallSession.Listener {
         super.onResume();
         aliveFlag = true;
         active = this;
+        cancelBackgroundStop();
+        stopKeepService();
         if (paintedTheme != Themes.stamp(this)) {
             recreate();
             return;
@@ -252,14 +258,27 @@ public class CallActivity extends Activity implements CallSession.Listener {
                 }
             }
         });
+        if (!session.running() && !manualDisconnect) {
+            lastAutoTry = 0L;
+            autoAttempting = false;
+            autoReconnectIfNeeded();
+        }
+    }
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+        if (!floating && session != null && session.running()) {
+            startKeepService();
+        }
     }
 
     @Override
     protected void onStop() {
-        calls.end(true);
         stopVoice(false);
         stopVoicePlay();
         hideKeyboard();
+        scheduleBackgroundStop();
         super.onStop();
         Sync.autosave(this);
         DriveSync.autosave(this);
@@ -279,11 +298,14 @@ public class CallActivity extends Activity implements CallSession.Listener {
             }
             receiverOn = false;
         }
+        cancelBackgroundStop();
+        stopKeepService();
         stopVoice(false);
         stopVoicePlay();
         calls.end(false);
         stopCast(false);
         removeFloat();
+        boolean dropGroup = manualDisconnect || !session.autoReconnect();
         session.close();
         if (p2p != null && channel != null) {
             p2p.cancelConnect(channel, new WifiP2pManager.ActionListener() {
@@ -297,17 +319,19 @@ public class CallActivity extends Activity implements CallSession.Listener {
                     // Nothing was pending.
                 }
             });
-            p2p.removeGroup(channel, new WifiP2pManager.ActionListener() {
-                @Override
-                public void onSuccess() {
-                    // The local group is gone.
-                }
+            if (dropGroup) {
+                p2p.removeGroup(channel, new WifiP2pManager.ActionListener() {
+                    @Override
+                    public void onSuccess() {
+                        // The local group is gone.
+                    }
 
-                @Override
-                public void onFailure(int reason) {
-                    // There was no group to remove.
-                }
-            });
+                    @Override
+                    public void onFailure(int reason) {
+                        // There was no group to remove.
+                    }
+                });
+            }
         }
         super.onDestroy();
     }
@@ -334,6 +358,10 @@ public class CallActivity extends Activity implements CallSession.Listener {
             stopVoice(false);
             shownId = "";
             render();
+            return;
+        }
+        if (session != null && session.autoReconnect() && session.running()) {
+            moveTaskToBack(true);
             return;
         }
         super.onBackPressed();
@@ -364,7 +392,17 @@ public class CallActivity extends Activity implements CallSession.Listener {
         if (!alive()) {
             return;
         }
+        if (session.connected() && verifyPop != null) {
+            verifyPop.dismiss();
+            verifyPop = null;
+        }
         if (session.ready()) {
+            if (chosenAddress.length() == 0 && session.peerId().length() > 0) {
+                String saved = session.savedAddress(session.peerId());
+                if (saved != null && saved.length() > 0) {
+                    chosenAddress = saved;
+                }
+            }
             if (chosenAddress.length() > 0) {
                 String id = session.knownByAddress(chosenAddress);
                 if (id == null) {
@@ -397,7 +435,7 @@ public class CallActivity extends Activity implements CallSession.Listener {
 
     @Override
     public void onVerify(String code) {
-        if (!alive()) {
+        if (!alive() || verifyPop != null || session.connected()) {
             return;
         }
         if (floating) {
@@ -496,6 +534,17 @@ public class CallActivity extends Activity implements CallSession.Listener {
         if (shownId.length() > 0 && !session.chatIds().contains(shownId)) {
             shownId = "";
         }
+        if (!manualDisconnect && session.autoReconnect()
+                && session.lastPeerAddress().length() > 0) {
+            main.postDelayed(new Runnable() {
+                @Override
+                public void run() {
+                    if (alive() && !manualDisconnect && !session.running()) {
+                        autoReconnectIfNeeded();
+                    }
+                }
+            }, 1800L);
+        }
     }
 
     // ------------------------------------------------------------ Wi-Fi Direct
@@ -537,6 +586,8 @@ public class CallActivity extends Activity implements CallSession.Listener {
             say("Already connected. Tap Disconnect first to find again.");
             return;
         }
+        manualDisconnect = false;
+        autoAttempting = false;
         if (Build.VERSION.SDK_INT < 33) {
             LocationManager location = (LocationManager) getSystemService(LOCATION_SERVICE);
             if (location != null && !location.isLocationEnabled()) {
@@ -561,6 +612,8 @@ public class CallActivity extends Activity implements CallSession.Listener {
                     ? "Already connected. Open the chat to send." : "Connecting already. Wait for the code.");
             return;
         }
+        manualDisconnect = false;
+        autoAttempting = false;
         chosenAddress = address;
         WifiP2pConfig config = new WifiP2pConfig();
         config.deviceAddress = address;
@@ -568,6 +621,10 @@ public class CallActivity extends Activity implements CallSession.Listener {
     }
 
     private void disconnect() {
+        manualDisconnect = true;
+        autoAttempting = false;
+        cancelBackgroundStop();
+        stopKeepService();
         if (calls.active()) {
             calls.end(true);
         }
@@ -629,6 +686,18 @@ public class CallActivity extends Activity implements CallSession.Listener {
                 }
                 nearby.clear();
                 nearby.addAll(list.getDeviceList());
+                if (autoAttempting && !manualDisconnect && !session.running()
+                        && session.lastPeerAddress().length() > 0) {
+                    String saved = session.lastPeerAddress();
+                    for (WifiP2pDevice device : nearby) {
+                        if (saved.equals(device.deviceAddress)) {
+                            autoAttempting = false;
+                            chosenAddress = saved;
+                            connectDevice(saved);
+                            break;
+                        }
+                    }
+                }
                 if (shownId.length() == 0 && !profileOpen) {
                     render();
                 }
@@ -648,11 +717,151 @@ public class CallActivity extends Activity implements CallSession.Listener {
                 }
                 if (info.groupFormed) {
                     if (!session.running()) {
-                        session.setConnAddr(chosenAddress);
+                        String address = chosenAddress.length() > 0
+                                ? chosenAddress : session.lastPeerAddress();
+                        session.setConnAddr(address);
                         session.start(info);
                     }
                 } else if (session.running() || session.connected()) {
                     session.close();
+                }
+            }
+        });
+    }
+
+    private void startKeepService() {
+        Intent keep = new Intent(this, CallKeepService.class);
+        try {
+            if (Build.VERSION.SDK_INT >= 26) {
+                startForegroundService(keep);
+            } else {
+                startService(keep);
+            }
+        } catch (Exception e) {
+            // The link still runs while the app stays in memory.
+        }
+    }
+
+    private void stopKeepService() {
+        stopService(new Intent(this, CallKeepService.class));
+    }
+
+    private void cancelBackgroundStop() {
+        if (backgroundStop != null) {
+            main.removeCallbacks(backgroundStop);
+            backgroundStop = null;
+        }
+    }
+
+    private void scheduleBackgroundStop() {
+        cancelBackgroundStop();
+        if (session == null || !session.running() || session.timeoutMinutes() <= 0) {
+            return;
+        }
+        final int minutes = session.timeoutMinutes();
+        backgroundStop = new Runnable() {
+            @Override
+            public void run() {
+                backgroundStop = null;
+                if (!alive() || !session.running()) {
+                    return;
+                }
+                calls.end(true);
+                if (casting) {
+                    stopCast(true);
+                }
+                stopKeepService();
+                session.close();
+                if (p2p != null && channel != null) {
+                    p2p.removeGroup(channel, new WifiP2pManager.ActionListener() {
+                        @Override
+                        public void onSuccess() {
+                            afterTimeoutStop(minutes);
+                        }
+
+                        @Override
+                        public void onFailure(int reason) {
+                            afterTimeoutStop(minutes);
+                        }
+                    });
+                } else {
+                    afterTimeoutStop(minutes);
+                }
+            }
+        };
+        main.postDelayed(backgroundStop, minutes * 60000L);
+    }
+
+    private void afterTimeoutStop(int minutes) {
+        if (!alive()) {
+            return;
+        }
+        nearby.clear();
+        chosenAddress = "";
+        chosenName = "";
+        shownId = "";
+        profileOpen = false;
+        queueOffered = false;
+        say("Disconnected after " + minutes + " min away.");
+        render();
+    }
+
+    private void autoReconnectIfNeeded() {
+        if (p2p == null || channel == null || session == null || session.running()
+                || manualDisconnect || !session.autoReconnect() || !hasNearby()) {
+            return;
+        }
+        final String address = session.lastPeerAddress();
+        if (address.length() == 0) {
+            return;
+        }
+        long now = System.currentTimeMillis();
+        if (autoAttempting || now - lastAutoTry < 8000L) {
+            return;
+        }
+        final String peerId = session.lastPeerId();
+        final String myId = session.myId();
+        lastAutoTry = now;
+        autoAttempting = true;
+        chosenAddress = address;
+        say("Reconnecting to saved phone...");
+        p2p.requestConnectionInfo(channel, new WifiP2pManager.ConnectionInfoListener() {
+            @Override
+            public void onConnectionInfoAvailable(WifiP2pInfo info) {
+                if (!alive() || info == null) {
+                    return;
+                }
+                if (info.groupFormed) {
+                    if (!session.running()) {
+                        session.setConnAddr(address);
+                        session.start(info);
+                        say("Securely reconnecting...");
+                    }
+                } else {
+                    boolean initiate = peerId.length() == 0 || myId.length() == 0
+                            || myId.compareTo(peerId) < 0;
+                    if (initiate) {
+                        WifiP2pConfig config = new WifiP2pConfig();
+                        config.deviceAddress = address;
+                        p2p.connect(channel, config, new WifiP2pManager.ActionListener() {
+                            @Override
+                            public void onSuccess() {
+                                autoAttempting = false;
+                                say("Reconnecting... Accept the prompt if it appears.");
+                            }
+
+                            @Override
+                            public void onFailure(int reason) {
+                                autoAttempting = true;
+                                p2p.discoverPeers(channel,
+                                        result("Searching for the saved phone..."));
+                            }
+                        });
+                    } else {
+                        autoAttempting = false;
+                        p2p.discoverPeers(channel,
+                                result("Waiting for the saved phone to connect..."));
+                    }
                 }
             }
         });
@@ -788,6 +997,40 @@ public class CallActivity extends Activity implements CallSession.Listener {
         }
     }
 
+    private void linkOptions() {
+        Pop sheet = Pop.of(this).heading("Background & auto connect");
+        sheet.body("Auto reconnect opens the link again to the last saved phone and skips "
+                + "the six-byte code with its encrypted key. The timer closes the link after "
+                + "you leave this screen.");
+        sheet.action("Auto reconnect: " + (session.autoReconnect() ? "On" : "Off"),
+                Ui.ACCENT, new Runnable() {
+                    @Override
+                    public void run() {
+                        session.setAutoReconnect(!session.autoReconnect());
+                        say(session.autoReconnect()
+                                ? "Auto reconnect is on." : "Auto reconnect is off.");
+                        render();
+                    }
+                });
+        int[] values = {0, 5, 15, 30, 60};
+        for (final int value : values) {
+            String label = value <= 0 ? "Off" : value + " min";
+            if (session.timeoutMinutes() == value) {
+                label = label + " \u00b7 now";
+            }
+            sheet.action("Disconnect after: " + label, Ui.TEXT, new Runnable() {
+                @Override
+                public void run() {
+                    session.setTimeoutMinutes(value);
+                    say(value <= 0 ? "Disconnect timer is off."
+                            : "Disconnect timer set to " + value + " min.");
+                    render();
+                }
+            });
+        }
+        sheet.action("Cancel", Ui.TEXT_DIM, null).show();
+    }
+
     private void renderHome() {
         profileOpen = false;
         LinearLayout page = column();
@@ -853,6 +1096,16 @@ public class CallActivity extends Activity implements CallSession.Listener {
                     }
                 });
         statusCard.addView(buttons2, matchWrap());
+        LinearLayout buttons3 = row();
+        addPill(buttons3, "Auto connect: " + (session.autoReconnect() ? "On" : "Off")
+                        + " \u00b7 Timeout: " + session.timeoutLabel(),
+                Ui.SURFACE_ALT, Ui.STROKE, Ui.TEXT, new Runnable() {
+                    @Override
+                    public void run() {
+                        linkOptions();
+                    }
+                });
+        statusCard.addView(buttons3, matchWrap());
         col.addView(statusCard, matchWrap());
 
         EditText search = editText("Search chats and nearby phones", query,
@@ -1179,8 +1432,31 @@ public class CallActivity extends Activity implements CallSession.Listener {
                                 render();
                             }
                         })
+                .action("Delete chat", Ui.RED, new Runnable() {
+                    @Override
+                    public void run() {
+                        confirmDeleteChat(id, name);
+                    }
+                })
                 .action("Cancel", Ui.TEXT_DIM, null)
                 .show();
+    }
+
+    private void confirmDeleteChat(final String id, final String name) {
+        Menus.confirm(this, "Delete chat?",
+                "This removes the saved messages, peer picture and chat attachments for "
+                        + name + " on this phone. Call recordings stay.",
+                "Delete", new Runnable() {
+                    @Override
+                    public void run() {
+                        session.deleteChat(id);
+                        if (shownId.equals(id)) {
+                            shownId = "";
+                        }
+                        say("Chat deleted.");
+                        render();
+                    }
+                });
     }
 
     // ------------------------------------------------------------ chat screen
@@ -1626,6 +1902,12 @@ public class CallActivity extends Activity implements CallSession.Listener {
                                 }
                             }
                         })
+                .action("Delete chat", Ui.RED, new Runnable() {
+                    @Override
+                    public void run() {
+                        confirmDeleteChat(id, name);
+                    }
+                })
                 .action("Cancel", Ui.TEXT_DIM, null)
                 .show();
     }

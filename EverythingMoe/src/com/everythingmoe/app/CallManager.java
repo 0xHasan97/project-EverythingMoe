@@ -68,6 +68,8 @@ final class CallManager {
     private volatile boolean speaker;
     private volatile boolean camOff;
     private volatile boolean busy;
+    private volatile boolean videoInFlight;
+    private volatile boolean remoteBusy;
     private volatile boolean myRec;
     private volatile boolean peerRec;
     private volatile boolean front = true;
@@ -187,21 +189,37 @@ final class CallManager {
             return;
         }
         if (control == 'V') {
-            if (state != 3 || data.length <= 1) {
+            if (state != 3 || data.length <= 1 || remoteBusy) {
                 return;
             }
-            final int quarter = data[0];
-            final Bitmap decoded = BitmapFactory.decodeByteArray(data, 1, data.length - 1);
-            final Bitmap turned = turn(decoded, quarter * 90);
-            CallMp4 recorder = mp4;
-            if (recorder != null) {
-                recorder.setFrame(turned);
-            }
-            host.runOnUiThread(new Runnable() {
+            remoteBusy = true;
+            final byte[] copy = data;
+            Bg.image(new Runnable() {
                 @Override
                 public void run() {
-                    if (remote != null && turned != null) {
-                        remote.setImageBitmap(turned);
+                    try {
+                        int quarter = copy[0] & 0xFF;
+                        Bitmap decoded = BitmapFactory.decodeByteArray(copy, 1, copy.length - 1);
+                        final Bitmap turned = turn(decoded, quarter * 90);
+                        if (turned == null) {
+                            return;
+                        }
+                        CallMp4 recorder = mp4;
+                        if (recorder != null) {
+                            recorder.setFrame(turned);
+                        }
+                        host.runOnUiThread(new Runnable() {
+                            @Override
+                            public void run() {
+                                if (remote != null) {
+                                    remote.setImageBitmap(turned);
+                                }
+                            }
+                        });
+                    } catch (Exception e) {
+                        // One damaged frame is dropped; the next frame continues.
+                    } finally {
+                        remoteBusy = false;
                     }
                 }
             });
@@ -448,6 +466,8 @@ final class CallManager {
         camOff = false;
         mute = false;
         speaker = video;
+        remoteBusy = false;
+        videoInFlight = false;
         play.clear();
         AudioManager manager = audio();
         if (manager != null) {
@@ -700,7 +720,8 @@ final class CallManager {
 
                 @Override
                 public void onPreviewFrame(final byte[] frame, Camera camera) {
-                    if (busy || state != 3 || System.currentTimeMillis() - last < 80) {
+                    if (busy || videoInFlight || state != 3
+                            || System.currentTimeMillis() - last < 80) {
                         return;
                     }
                     last = System.currentTimeMillis();
@@ -713,9 +734,15 @@ final class CallManager {
                                 ByteArrayOutputStream out = new ByteArrayOutputStream();
                                 out.write(quarter);
                                 new YuvImage(copy, ImageFormat.NV21, previewWidth, previewHeight, null)
-                                        .compressToJpeg(new Rect(0, 0, previewWidth, previewHeight), 55, out);
-                                byte[] jpeg = out.toByteArray();
-                                send('V', jpeg);
+                                        .compressToJpeg(new Rect(0, 0, previewWidth, previewHeight), 50, out);
+                                final byte[] jpeg = out.toByteArray();
+                                videoInFlight = true;
+                                session.sendVideo(jpeg, new Runnable() {
+                                    @Override
+                                    public void run() {
+                                        videoInFlight = false;
+                                    }
+                                });
                                 final Bitmap turned = turn(
                                         BitmapFactory.decodeByteArray(jpeg, 1, jpeg.length - 1),
                                         quarter * 90);
@@ -758,6 +785,8 @@ final class CallManager {
             camera(false);
         }
         state = 0;
+        videoInFlight = false;
+        remoteBusy = false;
         AudioManager manager = audio();
         if (manager != null) {
             manager.setSpeakerphoneOn(false);
