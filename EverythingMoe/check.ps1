@@ -681,6 +681,29 @@ $pdfToolsAudit = Get-Content (Join-Path $app "PdfToolsActivity.java") -Raw
 Assert-True (Test-Path (Join-Path $root "assets/sRGB-v2-micro.icc")) "sRGB ICC profile asset exists"
 Assert-True ($pdfAAudit -match 'PDOutputIntent' -and $pdfAAudit -match 'pdfaid:part' -and $pdfAAudit -match 'pdfaid:conformance' -and $pdfAAudit -match 'getDocument\(\)\.setVersion\(1\.7f\)' -and $pdfToolsAudit -match 'PdfA\.archive\(' -and $pdfKitAudit -notmatch 'if \(rotation == 0\)' -and $pdfKitAudit -match 'tp\.getX\(\)' -and $pdfKitAudit -match 'tp\.getY\(\)') "PDF archive adds PDF/A-2b markers and redaction covers rotated pages"
 
+# 20. Offline calls (v1.200): Air features on the home row, editable Storage/Backup names.
+foreach ($callFile in @("CallActivity.java", "CallSession.java", "CallManager.java", "CallCastService.java", "CallFloatService.java", "CallOwner.java", "CallMp4.java", "CallUtil.java")) {
+    Assert-True (Test-Path (Join-Path $app $callFile)) "$callFile exists"
+}
+foreach ($callIcon in @("ic_call.xml", "ic_vc.xml", "ic_att.xml", "ic_mic.xml", "ic_snd.xml", "ic_cm.xml", "ic_chat.xml", "ic_person.xml", "ic_float.xml", "ic_find.xml", "call_photo.xml", "call_gallery.xml", "call_video.xml", "call_file.xml", "call_screen.xml")) {
+    Assert-True (Test-Path (Join-Path $root "res/drawable/$callIcon")) "call icon $callIcon exists"
+}
+$manifestCall = Get-Content (Join-Path $root "AndroidManifest.xml") -Raw
+Assert-True ($manifestCall -match 'NEARBY_WIFI_DEVICES' -and $manifestCall -match 'RECORD_AUDIO' -and $manifestCall -match 'android.permission.CAMERA' -and $manifestCall -match 'SYSTEM_ALERT_WINDOW' -and $manifestCall -match 'FOREGROUND_SERVICE_MEDIA_PROJECTION' -and $manifestCall -match 'com\.everythingmoe\.app\.CallActivity' -and $manifestCall -match 'com\.everythingmoe\.app\.CallCastService' -and $manifestCall -match 'com\.everythingmoe\.app\.CallFloatService') "manifest declares the offline call permissions and components"
+Assert-True ($homeText -match 'ic_offline[\s\S]{0,900}ic_call[\s\S]{0,1200}ic_settings' -and $homeText -match 'CallActivity\.class') "Home has the Call button right after Offline files and before Settings"
+$callSessionText = Get-Content (Join-Path $app "CallSession.java") -Raw
+Assert-True ($callSessionText -match 'PORT = 8988' -and $callSessionText -match 'secp256r1' -and $callSessionText -match 'AES/GCM/NoPadding' -and $callSessionText -match 'em_call_history' -and $callSessionText -match 'writeInt\(cipherBytes\.length \+ 12\)' -and $callSessionText -match 'senderHost \+ ":" \+ seq' -and $callSessionText -match '\(byte\) 66' -and $callSessionText -match '\(byte\) 67' -and $callSessionText -match '\(byte\) 69' -and $callSessionText -match '\(byte\) 83' -and $callSessionText -match '\(byte\) 87' -and $callSessionText -match 'pendingDir') "CallSession keeps the Air wire protocol, encryption and offline queue"
+$callManagerText = Get-Content (Join-Path $app "CallManager.java") -Raw
+Assert-True ($callManagerText -match 'MODE_IN_COMMUNICATION' -and $callManagerText -match 'Camera\.open' -and $callManagerText -match 'new CallMp4' -and $callManagerText -match 'AudioRecord' -and $callManagerText -match 'AudioTrack' -and $callManagerText -match 'send\(\x27P\x27' -and $callManagerText -match 'send\(\x27V\x27' -and $callManagerText -match 'send\(\x27R\x27') "CallManager carries audio, video, call controls and recording"
+$callActivityText = Get-Content (Join-Path $app "CallActivity.java") -Raw
+Assert-True ($callActivityText -match 'TYPE_APPLICATION_OVERLAY' -and $callActivityText -match 'createScreenCaptureIntent' -and $callActivityText -match 'MediaStore\.Downloads' -and $callActivityText -match 'MediaRecorder' -and $callActivityText -match 'voice_' -and $callActivityText -match 'CallOwner\.load' -and $callActivityText -match 'action\("Import"' -and $callActivityText -match 'setBlocked\(') "CallActivity has screen share, camera, files, voice, profile, blocking, owner key and export"
+Assert-True ($managerUi -match 'STORAGE\.equals\(id\)' -and $managerUi -match 'BACKUP\.equals\(id\)' -and $managerUi -match 'CALL\.equals\(id\)' -and $managerUi -match 'R\.drawable\.ic_edit' -and $managerUi -match 'ImageView editIcon') "Storage, Backup and Call have their own icons and the edit button uses the new pencil"
+Assert-True ($settingsNow -match 'ManagerUi\.managerRow\(this, ManagerUi\.STORAGE' -and $settingsNow -match 'ManagerUi\.managerRow\(this, ManagerUi\.BACKUP') "Settings shows Storage and Backup as editable manager rows with their icons"
+$storageHeaderText = Get-Content (Join-Path $app "StorageActivity.java") -Raw
+$backupHeaderText = Get-Content (Join-Path $app "BackupActivity.java") -Raw
+Assert-True ($storageHeaderText -match 'ManagerUi\.header\(this, ManagerUi\.STORAGE' -and $backupHeaderText -match 'ManagerUi\.header\(this, ManagerUi\.BACKUP') "Storage and Backup windows use the same icon and editable name header"
+Assert-True ($testText -match 'CallUtil\.safeName\(' -and $testText -match 'CallUtil\.unique\(') "tests cover the offline call name helpers"
+
 if ($failed -gt 0) {
     Write-Host "$failed check(s) failed" -ForegroundColor Red
     exit 1

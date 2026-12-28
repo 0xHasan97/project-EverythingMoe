@@ -1,7 +1,7 @@
-# EverythingMoe — open plan (2026-12-27, at v1.199)
+# EverythingMoe — open plan (2026-12-28, at v1.200)
 
-This file lists only what is still open. Items fixed or added in v1.197, v1.198 and
-v1.199 were removed. No Gradle: builds use `build.ps1`, checks use `check.ps1`, tests use
+This file lists only what is still open. Items fixed or added in v1.197, v1.198, v1.199
+and v1.200 were removed. No Gradle: builds use `build.ps1`, checks use `check.ps1`, tests use
 `run-tests.ps1`.
 
 ## 0. Fixed rule — do not change the storage layer again

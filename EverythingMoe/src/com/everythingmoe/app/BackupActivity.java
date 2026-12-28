@@ -67,28 +67,8 @@ public final class BackupActivity extends Activity {
     }
 
     private View titleBar() {
-        LinearLayout bar = new LinearLayout(this);
-        bar.setOrientation(LinearLayout.HORIZONTAL);
-        bar.setGravity(Gravity.CENTER_VERTICAL);
-        bar.setPadding(Ui.dp(this, 8), Ui.dp(this, 8), Ui.dp(this, 16), Ui.dp(this, 8));
-
-        TextView back = Ui.label(this, R.string.lbl_sym_2190, 22f, Ui.TEXT, false);
-        back.setPadding(Ui.dp(this, 10), Ui.dp(this, 4), Ui.dp(this, 14), Ui.dp(this, 4));
-        back.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                finish();
-            }
-        });
-        bar.addView(back);
-
-        LinearLayout titles = new LinearLayout(this);
-        titles.setOrientation(LinearLayout.VERTICAL);
-        titles.addView(Ui.label(this, R.string.lbl_backup_sync, 20f, Ui.TEXT, true));
-        titles.addView(Ui.label(this, R.string.lbl_one_encrypted_file_for, 11f,
-                Ui.TEXT_DIM, false));
-        bar.addView(titles);
-        return bar;
+        return ManagerUi.header(this, ManagerUi.BACKUP, getString(R.string.lbl_backup_sync),
+                getString(R.string.lbl_one_encrypted_file_for), null);
     }
 
     private void rebuild() {

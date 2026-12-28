@@ -263,6 +263,15 @@ public final class TestMain {
                 "uniqueTarget keeps a free name");
         check("b_bad_name.txt".equals(MyFilesUtil.uniqueTarget(dir, "a/b:bad?name.txt").getName()),
                 "uniqueTarget sanitises the name");
+        check("c_.txt".equals(CallUtil.safeName("a/b/c?.txt", "file")), "call safeName keeps base");
+        check("hidden".equals(CallUtil.safeName("..hidden", "file")), "call safeName drops leading dots");
+        check("fallback".equals(CallUtil.safeName("   ", "fallback")), "call safeName fallback");
+        check("ABcd-123".equals(CallUtil.safeId("AB:cd-12_3")), "call safeId filters id");
+        check("CCDD".equals(CallUtil.shortId("aa:bb:cc:dd")), "call shortId last four");
+        check("12".equals(CallUtil.voiceSeconds("voice_12_0123_999.m4a")), "call voiceSeconds");
+        check("0123".equals(CallUtil.voiceAmps("voice_12_0123_999.m4a")), "call voiceAmps");
+        check("fresh.jpg".equals(CallUtil.unique(dir, "fresh.jpg").getName()), "call unique free name");
+        check("note-2.txt".equals(CallUtil.unique(dir, "note.txt").getName()), "call unique adds -2");
         existing.delete();
         dir.delete();
 

@@ -304,7 +304,8 @@ public class SettingsActivity extends Activity {
     private void addBackupSection() {
         section("Backup");
         LinearLayout card = card();
-        row(card, linkRow("Backup & sync",
+        row(card, ManagerUi.managerRow(this, ManagerUi.BACKUP,
+                getString(R.string.lbl_backup_sync),
                 Sync.linked(this)
                         ? "Automatic to " + Sync.name(this)
                         : "Encrypted file, on this phone or Google Drive",
@@ -346,7 +347,8 @@ public class SettingsActivity extends Activity {
     private void addStorageSection() {
         section("Storage");
         LinearLayout card = card();
-        row(card, linkRow("Storage and cache",
+        row(card, ManagerUi.managerRow(this, ManagerUi.STORAGE,
+                getString(R.string.lbl_storage_and_cache),
                 "Space used by logos, account photos, the Offline Toolbox and temporary files",
                 new View.OnClickListener() {
                     @Override

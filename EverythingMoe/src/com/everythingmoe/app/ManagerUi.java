@@ -6,6 +6,7 @@ import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.CompoundButton;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.Switch;
@@ -26,6 +27,9 @@ final class ManagerUi {
     static final String SECURITY = "security";
     static final String DOWNLOADS = "downloads";
     static final String WIFI = "wifi";
+    static final String STORAGE = "storage";
+    static final String BACKUP = "backup";
+    static final String CALL = "call";
 
     private ManagerUi() {
     }
@@ -55,6 +59,15 @@ final class ManagerUi {
         }
         if (WIFI.equals(id)) {
             return "\uD83D\uDCF6";
+        }
+        if (STORAGE.equals(id)) {
+            return "\uD83D\uDCBE";
+        }
+        if (BACKUP.equals(id)) {
+            return "\u2601\uFE0F";
+        }
+        if (CALL.equals(id)) {
+            return "\uD83D\uDCDE";
         }
         return "\u25CF";
     }
@@ -138,9 +151,7 @@ final class ManagerUi {
         bar.addView(titles, new LinearLayout.LayoutParams(0,
                 ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
-        String pencil = "\u270E";
-        TextView rename = Ui.label(activity, pencil, 18f, Ui.ACCENT, false);
-        rename.setPadding(Ui.dp(activity, 10), Ui.dp(activity, 6), Ui.dp(activity, 4), Ui.dp(activity, 6));
+        ImageView rename = editIcon(activity, 36, 8);
         rename.setContentDescription("Rename manager");
         rename.setOnClickListener(new View.OnClickListener() {
             @Override
@@ -182,9 +193,7 @@ final class ManagerUi {
         row.addView(block, new LinearLayout.LayoutParams(0,
                 ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
-        String pencil = "\u270E";
-        TextView edit = Ui.label(activity, pencil, 16f, Ui.ACCENT, false);
-        edit.setPadding(Ui.dp(activity, 10), Ui.dp(activity, 6), Ui.dp(activity, 10), Ui.dp(activity, 6));
+        ImageView edit = editIcon(activity, 34, 8);
         edit.setContentDescription("Rename manager");
         edit.setOnClickListener(new View.OnClickListener() {
             @Override
@@ -202,6 +211,20 @@ final class ManagerUi {
         row.setOnClickListener(open);
         row.setClickable(true);
         return row;
+    }
+
+    /** The pencil every manager row and header uses to rename its title. */
+    private static ImageView editIcon(Context context, int sizeDp, int padDp) {
+        ImageView view = new ImageView(context);
+        view.setImageResource(R.drawable.ic_edit);
+        view.setColorFilter(Ui.ACCENT);
+        view.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        view.setPadding(Ui.dp(context, padDp), Ui.dp(context, padDp),
+                Ui.dp(context, padDp), Ui.dp(context, padDp));
+        view.setLayoutParams(new LinearLayout.LayoutParams(Ui.dp(context, sizeDp),
+                Ui.dp(context, sizeDp)));
+        view.setBackground(Ui.rounded(context, Ui.SURFACE_ALT, Ui.STROKE, 10f));
+        return view;
     }
 
     static LinearLayout card(Context context) {

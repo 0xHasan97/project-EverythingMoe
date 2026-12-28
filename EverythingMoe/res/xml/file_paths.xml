@@ -2,5 +2,7 @@
 <!-- Paths the FileProvider may share: the toolbox save temp and its old public folder. -->
 <paths>
     <cache-path name="saved_temp" path="saved/" />
+    <cache-path name="call_shot" path="call/" />
+    <files-path name="call_files" path="call/" />
     <external-path name="saved_external" path="Download/EverythingMoe/" />
 </paths>

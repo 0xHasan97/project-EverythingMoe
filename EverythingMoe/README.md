@@ -2,7 +2,7 @@
 
 Source: <https://github.com/0xHasan97/project-apps/tree/main/EverythingMoe>. Signed APKs,
 App Bundles and content packs are on the
-[v1.199 release](https://github.com/0xHasan97/project-apps/releases/tag/v1.199).
+[v1.200 release](https://github.com/0xHasan97/project-apps/releases/tag/v1.200).
 
 A native Android directory of streaming and reading sites, with an in-app browser,
 media player, document tools and an offline file toolbox. There is no Gradle build and no
@@ -21,7 +21,7 @@ web wrapper around the app UI.
 
 - **Home** — the site directory with categories, a 18+ switch, search, favourites,
   history, bookmarks and long-press ordering. The home row has 18+, Extensions, Offline
-  files/media and Settings buttons.
+  files/media, Offline calls and Settings buttons.
 - **Browser** — full-screen WebView with desktop/mobile agents, tabs that survive
   restarts, reader mode, downloads, media sniffing, ad/tracker blocking, six built-in
   userscripts and a userscript editor. Google Connect keeps Google sign-in inside the
@@ -51,7 +51,15 @@ web wrapper around the app UI.
   4K choices and MP3 conversion in the full build.
 - **Network** — private DNS over HTTPS or full-tunnel Cloudflare WARP for this app only;
   Wi-Fi file transfer over HTTPS with a fresh per-session certificate and off by default.
-- **Settings and managers** — Download, Wi-Fi file transfer, Playback, Update, Privacy
+- **Offline calls** — Wi-Fi Direct chat, audio calls, video calls and screen share with
+  no internet, using the Air wire protocol (ECDH + AES-GCM, six-byte code check). Text,
+  camera/gallery photos, videos, files and voice messages; offline pending queue; photo
+  and voice attachments stay playable from the chat history; floating chat window; profile
+  name/bio/avatar; blocked users; WAV/MP4 call recording and export; creator key import;
+  encrypted chat history in AndroidKeyStore.
+- **Settings and managers** — Storage and cache and Backup & sync now have their own
+  icons and editable names like the other managers, and the rename button uses the new
+  pencil icon; Download, Wi-Fi file transfer, Playback, Update, Privacy
   and App security managers; app lock with PIN, pattern and fingerprint; encrypted
   backup/restore (new SHA-256 envelope, old SHA-1 and EMB1 formats still open); themes
   (Normal, Liquid Glass, Frosted Glass; AMOLED dark); in-app updater.

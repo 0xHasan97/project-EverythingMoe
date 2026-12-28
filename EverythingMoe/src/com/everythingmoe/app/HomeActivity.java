@@ -165,6 +165,15 @@ public class HomeActivity extends Activity {
                 });
         pills.addView(player, iconSlot(8));
 
+        ImageView call = icon(R.drawable.ic_call, Ui.TEXT, "Offline calls and messages",
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        startActivity(new Intent(HomeActivity.this, CallActivity.class));
+                    }
+                });
+        pills.addView(call, iconSlot(8));
+
         ImageView settings = icon(R.drawable.ic_settings, Ui.TEXT, "Settings",
                 new View.OnClickListener() {
                     @Override
