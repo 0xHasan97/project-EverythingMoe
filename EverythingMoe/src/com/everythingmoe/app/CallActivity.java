@@ -90,7 +90,6 @@ public class CallActivity extends Activity implements CallSession.Listener {
     private static final int REQ_PICK_FILE = 5;
     private static final int REQ_CAPTURE = 6;
     private static final int REQ_CAST = 7;
-    private static final int REQ_OWNER_KEY = 8;
     private static final int REQ_VOICE = 12;
     private static final int REQ_CAMERA = 13;
     private static final int REQ_AVATAR = 15;
@@ -113,7 +112,11 @@ public class CallActivity extends Activity implements CallSession.Listener {
     private FrameLayout content;
     private FrameLayout overlayBox;
     private WindowManager.LayoutParams overlayParams;
+    private FrameLayout bubbleView;
+    private WindowManager.LayoutParams bubbleParams;
+    private int profilesSeen;
     private boolean floating;
+    private boolean bubbling;
     private boolean profileOpen;
     private boolean queueOffered;
     private boolean frameBusy;
@@ -175,6 +178,7 @@ public class CallActivity extends Activity implements CallSession.Listener {
         super.onCreate(savedInstanceState);
         Themes.apply(this);
         paintedTheme = Themes.stamp(this);
+        profilesSeen = Profiles.version(this);
         active = this;
         getWindow().setStatusBarColor(Ui.BG);
         getWindow().setNavigationBarColor(Ui.BG);
@@ -224,6 +228,30 @@ public class CallActivity extends Activity implements CallSession.Listener {
         if (floating) {
             dock();
         }
+        int profileVersion = Profiles.version(this);
+        if (profileVersion != profilesSeen) {
+            profilesSeen = profileVersion;
+            session.syncProfileFromApp();
+            if (profileOpen) {
+                renderProfile();
+            }
+        }
+        GooglePhoto.refresh(this, new Runnable() {
+            @Override
+            public void run() {
+                if (!alive()) {
+                    return;
+                }
+                int version = Profiles.version(CallActivity.this);
+                if (version != profilesSeen) {
+                    profilesSeen = version;
+                    session.syncProfileFromApp();
+                    if (profileOpen) {
+                        renderProfile();
+                    }
+                }
+            }
+        });
     }
 
     @Override
@@ -233,6 +261,8 @@ public class CallActivity extends Activity implements CallSession.Listener {
         stopVoicePlay();
         hideKeyboard();
         super.onStop();
+        Sync.autosave(this);
+        DriveSync.autosave(this);
     }
 
     @Override
@@ -1814,10 +1844,6 @@ public class CallActivity extends Activity implements CallSession.Listener {
             saveAvatar(uri);
             return;
         }
-        if (requestCode == REQ_OWNER_KEY) {
-            askOwnerPassword(uri);
-            return;
-        }
         if (requestCode == REQ_PICK_PHOTO || requestCode == REQ_PICK_VIDEO || requestCode == REQ_PICK_FILE) {
             final byte kind = requestCode == REQ_PICK_PHOTO ? CallSession.PHOTO : CallSession.FILE;
             Bg.start(new Runnable() {
@@ -2353,10 +2379,18 @@ public class CallActivity extends Activity implements CallSession.Listener {
             }
         });
         head.addView(photo, new LinearLayout.LayoutParams(dp(96), dp(96)));
+        TextView synced = text(Profiles.googleConnected(this)
+                ? "Synced with Google account \u00B7 " + Profiles.googleEmail(this)
+                : "Synced with app profile", 11.5f, Ui.TEXT_DIM, false);
+        synced.setGravity(Gravity.CENTER);
+        synced.setPadding(0, dp(8), 0, 0);
+        head.addView(synced);
         TextView tap = text("Tap the photo to change it", 11.5f, Ui.TEXT_DIM, false);
-        tap.setPadding(0, dp(8), 0, dp(12));
+        tap.setPadding(0, dp(4), 0, dp(12));
         head.addView(tap);
-        final EditText nameField = editText("Display name", session.pref("name", ""),
+        String profileName = Profiles.customName(this) || Profiles.googleConnected(this)
+                ? Profiles.name(this) : "";
+        final EditText nameField = editText("Display name", profileName,
                 InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES, 40);
         nameField.setGravity(Gravity.CENTER);
         nameField.setSingleLine(true);
@@ -2372,6 +2406,7 @@ public class CallActivity extends Activity implements CallSession.Listener {
             @Override
             public void run() {
                 session.setProfile(nameField.getText().toString(), bioField.getText().toString());
+                profilesSeen = Profiles.version(CallActivity.this);
                 hideKeyboard();
                 say("Profile saved.");
             }
@@ -2482,29 +2517,6 @@ public class CallActivity extends Activity implements CallSession.Listener {
         }
         col.addView(recCard, matchWrap());
 
-        TextView ownerTitle = text("Creator key", 15f, Ui.TEXT, true);
-        ownerTitle.setPadding(0, dp(16), 0, dp(6));
-        col.addView(ownerTitle);
-        LinearLayout ownerCard = ManagerUi.card(this);
-        LinearLayout ownerRow = row();
-        ownerRow.setGravity(Gravity.CENTER_VERTICAL);
-        ownerRow.setPadding(dp(12), dp(10), dp(8), dp(10));
-        LinearLayout ownerInfo = column();
-        ownerInfo.addView(text("Import owner key", 14.5f, Ui.TEXT, false));
-        TextView ownerSub = text("Optional. Shows the creator badge with Air and EverythingMoe phones.",
-                11.5f, Ui.TEXT_DIM, false);
-        ownerSub.setLineSpacing(dp(2), 1f);
-        ownerInfo.addView(ownerSub);
-        ownerRow.addView(ownerInfo, weight(1f));
-        ownerRow.addView(pill("Import", Ui.SURFACE_ALT, Ui.STROKE, Ui.TEXT, new Runnable() {
-            @Override
-            public void run() {
-                pick("*/*", REQ_OWNER_KEY);
-            }
-        }), new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, dp(36)));
-        ownerCard.addView(ownerRow, matchWrap());
-        col.addView(ownerCard, matchWrap());
         showPage(page);
     }
 
@@ -2512,85 +2524,26 @@ public class CallActivity extends Activity implements CallSession.Listener {
         Bg.start(new Runnable() {
             @Override
             public void run() {
-                try {
-                    BitmapFactory.Options bounds = new BitmapFactory.Options();
-                    bounds.inJustDecodeBounds = true;
-                    InputStream first = getContentResolver().openInputStream(uri);
-                    if (first == null) {
-                        throw new IOException("missing");
-                    }
-                    BitmapFactory.decodeStream(first, null, bounds);
-                    first.close();
-                    if (bounds.outWidth <= 0 || bounds.outHeight <= 0) {
-                        throw new IOException("not an image");
-                    }
-                    bounds.inJustDecodeBounds = false;
-                    bounds.inSampleSize = 1;
-                    while (Math.min(bounds.outWidth, bounds.outHeight) / bounds.inSampleSize > 640) {
-                        bounds.inSampleSize *= 2;
-                    }
-                    InputStream second = getContentResolver().openInputStream(uri);
-                    if (second == null) {
-                        throw new IOException("missing");
-                    }
-                    Bitmap decoded = BitmapFactory.decodeStream(second, null, bounds);
-                    second.close();
-                    if (decoded == null) {
-                        throw new IOException("decode");
-                    }
-                    int min = Math.min(decoded.getWidth(), decoded.getHeight());
-                    Bitmap square = Bitmap.createBitmap(decoded,
-                            (decoded.getWidth() - min) / 2, (decoded.getHeight() - min) / 2, min, min);
-                    Bitmap small = Bitmap.createScaledBitmap(square, 160, 160, true);
-                    ByteArrayOutputStream out = new ByteArrayOutputStream();
-                    small.compress(Bitmap.CompressFormat.JPEG, 80, out);
-                    session.setAvatar(out.toByteArray());
-                    main.post(new Runnable() {
-                        @Override
-                        public void run() {
-                            if (alive()) {
-                                say("Profile photo saved.");
-                                renderProfile();
-                            }
-                        }
-                    });
-                } catch (Exception e) {
-                    say("Could not read that image.");
-                }
-            }
-        });
-    }
-
-    private void askOwnerPassword(final Uri uri) {
-        final EditText password = editText("Password", "",
-                InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD, 80);
-        Pop.of(this).heading("Owner key password")
-                .body("Enter the password of the creator key file.")
-                .extra(password)
-                .action("Import", Ui.ACCENT, new Runnable() {
+                Profiles.copyPhoto(CallActivity.this, uri);
+                final boolean saved = Profiles.hasPhoto(CallActivity.this);
+                session.syncProfileFromApp();
+                main.post(new Runnable() {
                     @Override
                     public void run() {
-                        final String value = password.getText().toString();
-                        Bg.start(new Runnable() {
-                            @Override
-                            public void run() {
-                                try {
-                                    InputStream input = getContentResolver().openInputStream(uri);
-                                    if (input == null) {
-                                        throw new IOException("missing");
-                                    }
-                                    CallOwner.load(input, value.toCharArray());
-                                    input.close();
-                                    say("Creator key added.");
-                                } catch (Exception e) {
-                                    say("Wrong password or file.");
-                                }
-                            }
-                        });
+                        if (!alive()) {
+                            return;
+                        }
+                        if (saved) {
+                            profilesSeen = Profiles.version(CallActivity.this);
+                            say("Profile photo saved.");
+                            renderProfile();
+                        } else {
+                            say("Could not read that image.");
+                        }
                     }
-                })
-                .action("Cancel", Ui.TEXT_DIM, null)
-                .show();
+                });
+            }
+        });
     }
 
     // ------------------------------------------------------------ screen share
@@ -2879,6 +2832,16 @@ public class CallActivity extends Activity implements CallSession.Listener {
         grip.setBackground(Ui.rounded(this, Ui.TEXT_DIM, Ui.TEXT_DIM, 4f));
         dragBar.addView(grip, new LinearLayout.LayoutParams(dp(48), dp(6)));
         dragBar.addView(new View(this), weight(1f));
+        TextView headButton = pill("Chat head", Ui.SURFACE, Ui.STROKE, Ui.TEXT, new Runnable() {
+            @Override
+            public void run() {
+                bubbleUp();
+            }
+        });
+        LinearLayout.LayoutParams headParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, dp(32));
+        headParams.rightMargin = dp(6);
+        dragBar.addView(headButton, headParams);
         TextView dockButton = pill("Dock", Ui.SURFACE, Ui.STROKE, Ui.TEXT, new Runnable() {
             @Override
             public void run() {
@@ -2934,41 +2897,162 @@ public class CallActivity extends Activity implements CallSession.Listener {
         grip.setOnTouchListener(drag);
         wm.addView(overlayBox, overlayParams);
         floating = true;
-        say("Floating chat is on. Tap Dock or open this notification to return.");
+        say("Floating chat is on. Tap Chat head to shrink it, or Dock to return.");
         moveTaskToBack(true);
+    }
+
+    /** Shrinks the floating window into a small chat-head bubble over other apps. */
+    private void bubbleUp() {
+        if (!floating || bubbling || overlayBox == null || wm == null) {
+            return;
+        }
+        hideKeyboard();
+        if (overlayBox.getParent() != null) {
+            try {
+                wm.removeView(overlayBox);
+            } catch (IllegalArgumentException e) {
+                // The floating window was already removed.
+            }
+        }
+        bubbling = true;
+        final int size = dp(60);
+        bubbleView = new FrameLayout(this);
+        bubbleView.setContentDescription("Open floating chat");
+        bubbleView.setBackground(Ui.circle(Ui.ACCENT, 30f));
+        ImageView icon = new ImageView(this);
+        icon.setImageResource(R.drawable.ic_chat);
+        icon.setColorFilter(Ui.ON_ACCENT);
+        icon.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        int pad = dp(15);
+        icon.setPadding(pad, pad, pad, pad);
+        bubbleView.addView(icon, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+
+        DisplayMetrics metrics = getResources().getDisplayMetrics();
+        final int screenWidth = metrics.widthPixels;
+        final int screenHeight = metrics.heightPixels;
+        int type = Build.VERSION.SDK_INT >= 26
+                ? WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+                : WindowManager.LayoutParams.TYPE_PHONE;
+        bubbleParams = new WindowManager.LayoutParams(size, size, type,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE, PixelFormat.TRANSLUCENT);
+        bubbleParams.gravity = Gravity.TOP | Gravity.START;
+        bubbleParams.x = Math.max(0, screenWidth - size - dp(8));
+        bubbleParams.y = (int) (screenHeight * 0.55d);
+        bubbleView.setOnTouchListener(new View.OnTouchListener() {
+            float downX;
+            float downY;
+            int baseX;
+            int baseY;
+            long downAt;
+            boolean moved;
+
+            @Override
+            public boolean onTouch(View view, MotionEvent event) {
+                if (bubbleView == null || bubbleParams == null || wm == null) {
+                    return false;
+                }
+                if (event.getActionMasked() == MotionEvent.ACTION_DOWN) {
+                    downX = event.getRawX();
+                    downY = event.getRawY();
+                    baseX = bubbleParams.x;
+                    baseY = bubbleParams.y;
+                    downAt = System.currentTimeMillis();
+                    moved = false;
+                    return true;
+                }
+                if (event.getActionMasked() == MotionEvent.ACTION_MOVE) {
+                    int dx = (int) (event.getRawX() - downX);
+                    int dy = (int) (event.getRawY() - downY);
+                    if (Math.abs(dx) > dp(6) || Math.abs(dy) > dp(6)) {
+                        moved = true;
+                    }
+                    if (moved) {
+                        bubbleParams.x = Math.max(0, Math.min(screenWidth - size, baseX + dx));
+                        bubbleParams.y = Math.max(0, Math.min(screenHeight - size, baseY + dy));
+                        wm.updateViewLayout(bubbleView, bubbleParams);
+                    }
+                    return true;
+                }
+                if (event.getActionMasked() == MotionEvent.ACTION_UP) {
+                    if (moved) {
+                        bubbleParams.x = bubbleParams.x + size / 2 < screenWidth / 2
+                                ? 0 : Math.max(0, screenWidth - size);
+                        wm.updateViewLayout(bubbleView, bubbleParams);
+                    } else if (System.currentTimeMillis() - downAt >= 500L) {
+                        front();
+                        dock();
+                    } else {
+                        expandBubble();
+                    }
+                    return true;
+                }
+                return false;
+            }
+        });
+        wm.addView(bubbleView, bubbleParams);
+        say("Chat head is on. Tap it to open the floating window, or hold it to dock.");
+    }
+
+    /** Opens the floating window again from the chat-head bubble. */
+    private void expandBubble() {
+        if (!bubbling) {
+            return;
+        }
+        bubbling = false;
+        if (bubbleView != null) {
+            if (bubbleView.getParent() != null && wm != null) {
+                try {
+                    wm.removeView(bubbleView);
+                } catch (IllegalArgumentException e) {
+                    // The chat head was already removed.
+                }
+            }
+            bubbleView = null;
+        }
+        bubbleParams = null;
+        if (overlayBox != null && overlayParams != null && wm != null) {
+            DisplayMetrics metrics = getResources().getDisplayMetrics();
+            overlayParams.x = Math.max(0, Math.min(metrics.widthPixels - dp(40), overlayParams.x));
+            overlayParams.y = Math.max(0, Math.min(metrics.heightPixels - dp(40), overlayParams.y));
+            wm.addView(overlayBox, overlayParams);
+        } else {
+            dock();
+        }
     }
 
     void dock() {
         if (!floating) {
             return;
         }
-        floating = false;
-        if (overlayBox != null) {
-            overlayBox.removeView(content);
-            if (wm != null) {
-                try {
-                    wm.removeView(overlayBox);
-                } catch (IllegalArgumentException e) {
-                    // The floating window was already removed.
-                }
-            }
-        }
-        overlayBox = null;
-        overlayParams = null;
-        content.setPadding(0, 0, 0, 0);
-        shell.addView(content, new FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-        stopService(new Intent(this, CallFloatService.class));
+        teardownOverlay();
     }
 
     private void removeFloat() {
         if (!floating) {
             return;
         }
+        teardownOverlay();
+    }
+
+    /** Removes the floating window or chat head and returns the page to this Activity. */
+    private void teardownOverlay() {
         floating = false;
+        bubbling = false;
+        if (bubbleView != null) {
+            if (bubbleView.getParent() != null && wm != null) {
+                try {
+                    wm.removeView(bubbleView);
+                } catch (IllegalArgumentException e) {
+                    // The chat head was already removed.
+                }
+            }
+            bubbleView = null;
+        }
+        bubbleParams = null;
         if (overlayBox != null) {
             overlayBox.removeView(content);
-            if (wm != null) {
+            if (overlayBox.getParent() != null && wm != null) {
                 try {
                     wm.removeView(overlayBox);
                 } catch (IllegalArgumentException e) {

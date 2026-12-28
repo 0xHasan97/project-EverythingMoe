@@ -1,8 +1,10 @@
 name: release
 
-# On every version tag (v1.157, v1.158, ...) build both signed APKs with the real
-# release key and publish them on the GitHub release together with the content packs
-# (logos.zip, accounts.zip, toolbox-web.zip and toolbox-manifest.json).
+# On every version tag (v1.157, v1.158, ...) build both signed universal APKs with
+# the real release key and publish them on the GitHub release together with the
+# content packs (logos.zip, accounts.zip, toolbox-web.zip, lists.zip and their
+# manifests). Release notes come from EverythingMoe/release-notes/<tag>.md and use
+# the Added / Fixed / Removed / Unchanged headings.
 #
 # Repository secrets needed:
 #   KEYSTORE_BASE64  base64 of everythingmoe.jks
@@ -43,6 +45,17 @@ jobs:
             throw "Tag $tag does not match versionName $version in EverythingMoe/AndroidManifest.xml"
           }
 
+      - name: Check release notes
+        shell: pwsh
+        run: |
+          $tag = "${{ github.ref_name }}"
+          $notes = "EverythingMoe/release-notes/$tag.md"
+          if (-not (Test-Path $notes)) { throw "Missing release notes file $notes" }
+          $text = Get-Content $notes -Raw
+          if ($text -notmatch '\*\*Added\*\*' -and $text -notmatch '\*\*Fixed\*\*' -and $text -notmatch '\*\*Removed\*\*' -and $text -notmatch '\*\*Unchanged\*\*') {
+            throw "Release notes in $notes need Added, Fixed, Removed or Unchanged sections"
+          }
+
       - name: Fetch pinned libraries
         shell: pwsh
         run: ./EverythingMoe/fetch-libs.ps1
@@ -76,43 +89,26 @@ jobs:
           Add-Content -Path $env:GITHUB_ENV -Value "EVERYTHINGMOE_STORE_PASS=$storePass"
           Add-Content -Path $env:GITHUB_ENV -Value "EVERYTHINGMOE_KEY_PASS=$keyPass"
 
-      - name: Build EverythingMoe.apk and EverythingMoe.aab (full)
+      - name: Build EverythingMoe.apk (full)
         shell: pwsh
-        run: ./EverythingMoe/build.ps1 -AppFlavor full -AppBundle -OutputApk "$PWD/EverythingMoe.apk"
+        run: ./EverythingMoe/build.ps1 -AppFlavor full -OutputApk "$PWD/EverythingMoe.apk"
 
-      - name: Build EverythingMoeLite.apk and EverythingMoeLite.aab (lite)
+      - name: Build EverythingMoeLite.apk (lite)
         shell: pwsh
-        run: ./EverythingMoe/build.ps1 -AppFlavor lite -AppBundle -OutputApk "$PWD/EverythingMoeLite.apk"
-
-      - name: Build per-ABI APKs
-        shell: pwsh
-        run: |
-          ./EverythingMoe/build.ps1 -AppFlavor full -SplitAbi -OutputApk "$PWD/EverythingMoe-abi.apk"
-          ./EverythingMoe/build.ps1 -AppFlavor lite -SplitAbi -OutputApk "$PWD/EverythingMoeLite-abi.apk"
+        run: ./EverythingMoe/build.ps1 -AppFlavor lite -OutputApk "$PWD/EverythingMoeLite.apk"
 
       - name: Verify release signatures
         shell: pwsh
         run: |
           $apksigner = Join-Path $env:ANDROID_HOME "build-tools/36.0.0/apksigner.bat"
           $expected = "5ce13e09155acddf222bd92d670a6200bd6a3fbbc757ab8861bba44c911f6433"
-          foreach ($apk in @("EverythingMoe.apk", "EverythingMoeLite.apk", "EverythingMoe-abi-arm64-v8a.apk", "EverythingMoeLite-abi-arm64-v8a.apk", "EverythingMoeLite-abi-armeabi-v7a.apk")) {
+          foreach ($apk in @("EverythingMoe.apk", "EverythingMoeLite.apk")) {
             if (-not (Test-Path $apk)) { throw "Missing release APK $apk" }
             $out = & $apksigner verify --print-certs $apk 2>&1
             if ($LASTEXITCODE -ne 0) { throw "$apk failed apksigner verify: $out" }
             $line = ($out | Select-String "Signer #1 certificate SHA-256 digest").Line
             if (-not $line -or ($line -notmatch $expected)) { throw "$apk is not signed with the release key: $line" }
             Write-Host "$apk signed with the release key"
-          }
-          $keytool = Join-Path $env:JAVA_HOME "bin/keytool.exe"
-          if (-not (Test-Path $keytool)) { $keytool = "keytool" }
-          foreach ($bundle in @("EverythingMoe.aab", "EverythingMoeLite.aab")) {
-            if (-not (Test-Path $bundle)) { throw "Missing release bundle $bundle" }
-            $out = & $keytool -printcert -jarfile $bundle 2>&1
-            if ($LASTEXITCODE -ne 0) { throw "$bundle has no signature: $out" }
-            $line = ($out | Select-String "SHA256:").Line
-            $digest = ($line -replace '(?i).*SHA256:\s*', '' -replace '[^0-9A-Fa-f]', '').ToLowerInvariant()
-            if ($digest -ne $expected) { throw "$bundle is not signed with the release key: $line" }
-            Write-Host "$bundle signed with the release key"
           }
 
       - name: Fetch content packs from the previous release
@@ -199,17 +195,19 @@ jobs:
           $tag = "${{ github.ref_name }}"
           $repo = $env:GITHUB_REPOSITORY
           $version = $tag.TrimStart("v")
+          $notes = "EverythingMoe/release-notes/$tag.md"
           $exists = $true
           gh release view $tag --repo $repo *> $null
           if ($LASTEXITCODE -ne 0) { $exists = $false }
-          if (-not $exists) {
-            gh release create $tag --repo $repo --title "EverythingMoe $version" --generate-notes
+          if ($exists) {
+            gh release edit $tag --repo $repo --title "EverythingMoe $version" --notes-file $notes
+            if ($LASTEXITCODE -ne 0) { throw "gh release edit failed" }
+          } else {
+            gh release create $tag --repo $repo --title "EverythingMoe $version" --notes-file $notes
             if ($LASTEXITCODE -ne 0) { throw "gh release create failed" }
           }
           gh release upload $tag --repo $repo --clobber `
             "EverythingMoe.apk" "EverythingMoeLite.apk" `
-            "EverythingMoe-abi-arm64-v8a.apk" "EverythingMoeLite-abi-arm64-v8a.apk" `
-            "EverythingMoeLite-abi-armeabi-v7a.apk" "EverythingMoe.aab" "EverythingMoeLite.aab" `
             "packs/logos.zip" "packs/accounts.zip" "packs/toolbox-web.zip" "packs/toolbox-manifest.json" `
             "packs/lists.zip" "packs/lists-manifest.json"
           if ($LASTEXITCODE -ne 0) { throw "gh release upload failed" }
@@ -221,11 +219,6 @@ jobs:
           path: |
             EverythingMoe.apk
             EverythingMoeLite.apk
-            EverythingMoe-abi-arm64-v8a.apk
-            EverythingMoeLite-abi-arm64-v8a.apk
-            EverythingMoeLite-abi-armeabi-v7a.apk
-            EverythingMoe.aab
-            EverythingMoeLite.aab
             packs/logos.zip
             packs/accounts.zip
             packs/toolbox-web.zip

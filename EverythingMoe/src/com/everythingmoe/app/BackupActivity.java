@@ -246,7 +246,8 @@ public final class BackupActivity extends Activity {
                 .heading("Restore from Google Drive?")
                 .body("This puts the Drive copy back on this phone: settings, favourites,"
                         + " history, the profile picture, playlists, media favourites, the order"
-                        + " of categories and sites, and the positions saved in documents. The"
+                        + " of categories and sites, the positions saved in documents, and the"
+                        + " offline call profile, blocked list, chat history and attachments. The"
                         + " app lock is not touched.")
                 .action("Restore", Ui.ACCENT, new Runnable() {
                     @Override

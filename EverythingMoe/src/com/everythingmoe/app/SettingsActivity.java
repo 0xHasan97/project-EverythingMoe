@@ -308,7 +308,7 @@ public class SettingsActivity extends Activity {
                 getString(R.string.lbl_backup_sync),
                 Sync.linked(this)
                         ? "Automatic to " + Sync.name(this)
-                        : "Encrypted file, on this phone or Google Drive",
+                        : "Encrypted file with settings and offline chats",
                 new View.OnClickListener() {
                     @Override
                     public void onClick(View v) {

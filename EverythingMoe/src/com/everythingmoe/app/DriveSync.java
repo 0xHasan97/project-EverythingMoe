@@ -295,7 +295,8 @@ final class DriveSync {
                 && MediaItem.playlists(context).isEmpty()
                 && MediaItem.favourites(context).isEmpty()
                 && Profiles.DEFAULT_NAME.equals(Profiles.name(context))
-                && !Profiles.hasPhoto(context);
+                && !Profiles.hasPhoto(context)
+                && !CallBackup.hasData(context);
     }
 
     private static String text(Exception e) {

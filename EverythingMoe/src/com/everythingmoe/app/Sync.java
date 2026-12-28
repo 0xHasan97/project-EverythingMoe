@@ -27,7 +27,7 @@ import javax.crypto.AEADBadTagException;
 final class Sync {
 
     static final String PREFS = "sync";
-    private static final int MAX = 8 * 1024 * 1024;
+    private static final int MAX = 48 * 1024 * 1024;
     static final int JOB = 4107;
 
     interface Done {

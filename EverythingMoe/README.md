@@ -2,7 +2,7 @@
 
 Source: <https://github.com/0xHasan97/project-apps/tree/main/EverythingMoe>. Signed APKs,
 App Bundles and content packs are on the
-[v1.200 release](https://github.com/0xHasan97/project-apps/releases/tag/v1.200).
+[v1.201 release](https://github.com/0xHasan97/project-apps/releases/tag/v1.201).
 
 A native Android directory of streaming and reading sites, with an in-app browser,
 media player, document tools and an offline file toolbox. There is no Gradle build and no
@@ -54,9 +54,10 @@ web wrapper around the app UI.
 - **Offline calls** — Wi-Fi Direct chat, audio calls, video calls and screen share with
   no internet, using the Air wire protocol (ECDH + AES-GCM, six-byte code check). Text,
   camera/gallery photos, videos, files and voice messages; offline pending queue; photo
-  and voice attachments stay playable from the chat history; floating chat window; profile
-  name/bio/avatar; blocked users; WAV/MP4 call recording and export; creator key import;
-  encrypted chat history in AndroidKeyStore.
+  and voice attachments stay playable from the chat history; floating chat window and
+  movable chat-head bubble; profile name/bio/avatar synced with the app and Google account
+  profile; blocked users; WAV/MP4 call recording and export; encrypted chat history in
+  AndroidKeyStore, included in Backup & sync with attachments up to 16 MB.
 - **Settings and managers** — Storage and cache and Backup & sync now have their own
   icons and editable names like the other managers, and the rename button uses the new
   pencil icon; Download, Wi-Fi file transfer, Playback, Update, Privacy

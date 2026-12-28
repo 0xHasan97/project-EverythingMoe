@@ -73,10 +73,15 @@ final class Backup {
                 root.put("avatar", Base64.encodeToString(bytes, Base64.NO_WRAP));
             }
         }
+        try {
+            root.put("callChat", CallBackup.snapshot(context));
+        } catch (Exception e) {
+            // The settings backup still works when the chat history cannot be read.
+        }
         return root.toString();
     }
 
-    private static JSONObject encode(Object value) throws Exception {
+    static JSONObject encode(Object value) throws Exception {
         JSONObject out = new JSONObject();
         if (value instanceof String) {
             out.put("t", "s");
@@ -142,29 +147,7 @@ final class Backup {
                 if (encoded == null) {
                     throw new IOException("A setting could not be read");
                 }
-                String type = encoded.optString("t");
-                if ("s".equals(type)) {
-                    editor.putString(key, encoded.optString("v"));
-                } else if ("b".equals(type)) {
-                    editor.putBoolean(key, encoded.optBoolean("v"));
-                } else if ("i".equals(type)) {
-                    editor.putInt(key, encoded.optInt("v"));
-                } else if ("l".equals(type)) {
-                    editor.putLong(key, encoded.optLong("v"));
-                } else if ("f".equals(type)) {
-                    editor.putFloat(key, (float) encoded.optDouble("v"));
-                } else if ("ss".equals(type)) {
-                    JSONArray list = encoded.optJSONArray("v");
-                    Set<String> values = new LinkedHashSet<>();
-                    if (list != null) {
-                        for (int i = 0; i < list.length(); i++) {
-                            values.add(list.optString(i));
-                        }
-                    }
-                    editor.putStringSet(key, values);
-                } else {
-                    throw new IOException("A setting could not be read");
-                }
+                putEncoded(editor, key, encoded);
             }
             if (!editor.commit()) {
                 throw new IOException("The settings could not be written");
@@ -187,6 +170,38 @@ final class Backup {
             } catch (Exception ignored) {
                 // The settings are in; a picture that will not decode is left out.
             }
+        }
+        JSONObject callChat = root.optJSONObject("callChat");
+        if (callChat != null) {
+            CallBackup.restore(context, callChat);
+        }
+    }
+
+    /** Writes one encoded preference value into the editor. */
+    static void putEncoded(SharedPreferences.Editor editor, String key, JSONObject encoded)
+            throws IOException {
+        String type = encoded.optString("t");
+        if ("s".equals(type)) {
+            editor.putString(key, encoded.optString("v"));
+        } else if ("b".equals(type)) {
+            editor.putBoolean(key, encoded.optBoolean("v"));
+        } else if ("i".equals(type)) {
+            editor.putInt(key, encoded.optInt("v"));
+        } else if ("l".equals(type)) {
+            editor.putLong(key, encoded.optLong("v"));
+        } else if ("f".equals(type)) {
+            editor.putFloat(key, (float) encoded.optDouble("v"));
+        } else if ("ss".equals(type)) {
+            JSONArray list = encoded.optJSONArray("v");
+            Set<String> values = new LinkedHashSet<>();
+            if (list != null) {
+                for (int i = 0; i < list.length(); i++) {
+                    values.add(list.optString(i));
+                }
+            }
+            editor.putStringSet(key, values);
+        } else {
+            throw new IOException("A setting could not be read");
         }
     }
 

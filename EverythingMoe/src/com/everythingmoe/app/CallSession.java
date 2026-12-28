@@ -3,6 +3,8 @@ package com.everythingmoe.app;
 import android.content.ContentResolver;
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.net.Uri;
 import android.net.wifi.p2p.WifiP2pInfo;
 import android.os.Handler;
@@ -15,6 +17,7 @@ import org.json.JSONObject;
 
 import java.io.BufferedInputStream;
 import java.io.BufferedOutputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.DataInputStream;
 import java.io.DataOutputStream;
 import java.io.File;
@@ -97,7 +100,7 @@ final class CallSession {
         String name;
     }
 
-    private static final String CHAT_KEY_ALIAS = "em_call_history";
+    static final String CHAT_KEY_ALIAS = "em_call_history";
     private static final int MAX_FRAME = 1048576;
     private static final int CHUNK = 262144;
 
@@ -132,6 +135,8 @@ final class CallSession {
     private long got;
     private byte[] sid;
     private String connAddr = "";
+    private byte[] avatarCache;
+    private long avatarStamp = -1L;
 
     private String peerId = "";
     private String peerName = "Friend";
@@ -151,6 +156,13 @@ final class CallSession {
         this.app = context.getApplicationContext();
         this.listener = listener;
         this.prefs = app.getSharedPreferences("call_prefs", Context.MODE_PRIVATE);
+        String legacyName = prefs.getString("name", "");
+        if (legacyName != null && legacyName.trim().length() > 0
+                && Profiles.DEFAULT_NAME.equals(Profiles.name(app))
+                && !Profiles.customName(app) && !Profiles.googleConnected(app)) {
+            Profiles.setName(app, legacyName);
+            prefs.edit().remove("name").apply();
+        }
         dir = new File(app.getFilesDir(), "call");
         voiceDir = new File(dir, "voice");
         recvDir = new File(dir, "recv");
@@ -690,12 +702,13 @@ final class CallSession {
     }
 
     String myName() {
-        String value = prefs.getString("name", "");
-        return value == null || value.length() == 0 ? "Me" : value;
+        String value = Profiles.name(app);
+        return value == null || value.length() == 0 ? Profiles.DEFAULT_NAME : value;
     }
 
     String myBio() {
-        return prefs.getString("bio", "");
+        String value = prefs.getString("bio", "");
+        return value == null ? "" : value;
     }
 
     void setProfile(String name, String bio) {
@@ -707,21 +720,79 @@ final class CallSession {
         if (cleanBio.length() > 120) {
             cleanBio = cleanBio.substring(0, 120);
         }
-        prefs.edit().putString("name", cleanName).putString("bio", cleanBio).apply();
+        String current = Profiles.name(app);
+        if (cleanName.length() == 0) {
+            if (Profiles.customName(app)) {
+                Profiles.setName(app, "");
+            }
+        } else if (!cleanName.equals(current)) {
+            Profiles.setName(app, cleanName);
+        }
+        prefs.edit().putString("bio", cleanBio).remove("name").apply();
+        backupSoon();
         if (connected()) {
             sendProfile();
         }
     }
 
+    /** The app profile picture, scaled to the small square the offline profile sends. */
     byte[] myPhoto() {
-        return readBytes(new File(dir, "avatar.jpg"));
+        File file = Profiles.photoFile(app);
+        if (!file.isFile() || file.length() <= 0) {
+            avatarCache = null;
+            avatarStamp = -1L;
+            return null;
+        }
+        long stamp = file.lastModified() ^ (file.length() << 1);
+        byte[] cached = avatarCache;
+        if (cached != null && avatarStamp == stamp) {
+            return cached;
+        }
+        try {
+            BitmapFactory.Options bounds = new BitmapFactory.Options();
+            bounds.inJustDecodeBounds = true;
+            BitmapFactory.decodeFile(file.getAbsolutePath(), bounds);
+            int sample = 1;
+            int shortest = Math.min(bounds.outWidth, bounds.outHeight);
+            while (shortest / sample > 320) {
+                sample *= 2;
+            }
+            BitmapFactory.Options options = new BitmapFactory.Options();
+            options.inSampleSize = sample;
+            Bitmap bitmap = BitmapFactory.decodeFile(file.getAbsolutePath(), options);
+            if (bitmap == null) {
+                return null;
+            }
+            int side = Math.min(bitmap.getWidth(), bitmap.getHeight());
+            if (side <= 0) {
+                return null;
+            }
+            Bitmap square = Bitmap.createBitmap(bitmap,
+                    (bitmap.getWidth() - side) / 2, (bitmap.getHeight() - side) / 2, side, side);
+            Bitmap small = Bitmap.createScaledBitmap(square, 160, 160, true);
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            small.compress(Bitmap.CompressFormat.JPEG, 80, out);
+            byte[] data = out.toByteArray();
+            avatarCache = data;
+            avatarStamp = stamp;
+            return data;
+        } catch (Exception e) {
+            return null;
+        }
     }
 
-    void setAvatar(byte[] jpeg) {
-        writeFile(new File(dir, "avatar.jpg"), jpeg);
+    /** The app profile changed while this screen was open: tell the connected phone. */
+    void syncProfileFromApp() {
+        avatarCache = null;
+        avatarStamp = -1L;
         if (connected()) {
             sendProfile();
         }
+    }
+
+    private void backupSoon() {
+        Sync.autosave(app);
+        DriveSync.autosave(app);
     }
 
     /** Saves a chat attachment: local copy first when ready, otherwise the pending queue. */
@@ -878,39 +949,11 @@ final class CallSession {
     }
 
     private String seal(String text) throws Exception {
-        KeyStore keyStore = KeyStore.getInstance("AndroidKeyStore");
-        keyStore.load(null);
-        if (!keyStore.containsAlias(CHAT_KEY_ALIAS)) {
-            KeyGenerator generator = KeyGenerator.getInstance("AES", "AndroidKeyStore");
-            generator.init(new KeyGenParameterSpec.Builder(CHAT_KEY_ALIAS,
-                    KeyProperties.PURPOSE_ENCRYPT | KeyProperties.PURPOSE_DECRYPT)
-                    .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
-                    .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
-                    .build());
-            generator.generateKey();
-        }
-        SecretKey secret = (SecretKey) keyStore.getKey(CHAT_KEY_ALIAS, null);
-        Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
-        cipher.init(Cipher.ENCRYPT_MODE, secret);
-        return Base64.encodeToString(cipher.getIV(), Base64.NO_WRAP) + ":"
-                + Base64.encodeToString(cipher.doFinal(utf(text)), Base64.NO_WRAP);
+        return CallBackup.sealText(app, text);
     }
 
     private String unseal(String text) throws Exception {
-        String[] split = text.split(":", 2);
-        if (split.length != 2) {
-            throw new IOException("bad line");
-        }
-        KeyStore keyStore = KeyStore.getInstance("AndroidKeyStore");
-        keyStore.load(null);
-        SecretKey secret = (SecretKey) keyStore.getKey(CHAT_KEY_ALIAS, null);
-        if (secret == null) {
-            throw new IOException("no key");
-        }
-        Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
-        cipher.init(Cipher.DECRYPT_MODE, secret,
-                new GCMParameterSpec(128, Base64.decode(split[0], Base64.NO_WRAP)));
-        return str(cipher.doFinal(Base64.decode(split[1], Base64.NO_WRAP)));
+        return CallBackup.unsealText(app, text);
     }
 
     private void appendLog(byte kind, byte[] payload, boolean out) {
@@ -946,6 +989,7 @@ final class CallSession {
         if (peerPhoto != null && peerPhoto.length > 0) {
             writeFile(new File(dir, "hp_" + id), peerPhoto);
         }
+        backupSoon();
         main.post(new Runnable() {
             @Override
             public void run() {
@@ -1128,6 +1172,7 @@ final class CallSession {
         }
         prefs.edit().putStringSet("blocked", set)
                 .putString("bn_" + id, name == null ? "Float User" : name).apply();
+        backupSoon();
         if (block && id.equals(peerId)) {
             status("You blocked " + name + ".");
             close();

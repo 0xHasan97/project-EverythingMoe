@@ -18,7 +18,7 @@ final class DriveApi {
 
     private static final String BASE = "https://www.googleapis.com/drive/v3";
     private static final String UPLOAD = "https://www.googleapis.com/upload/drive/v3";
-    private static final int MAX = 8 * 1024 * 1024;
+    private static final int MAX = 48 * 1024 * 1024;
 
     private DriveApi() {
     }

@@ -549,7 +549,7 @@ if (Test-Path $smokeWf) {
 $releaseWf = Join-Path (Split-Path $root -Parent) ".github/workflows/build.yml"
 if (Test-Path $releaseWf) {
     $releaseText = Get-Content $releaseWf -Raw
-    Assert-True (([regex]::Matches($releaseText, '-SplitAbi')).Count -ge 2 -and ([regex]::Matches($releaseText, '-AppBundle')).Count -ge 2 -and $releaseText -match 'EverythingMoe-abi-arm64-v8a\.apk' -and $releaseText -match 'EverythingMoeLite-abi-arm64-v8a\.apk' -and $releaseText -match 'EverythingMoeLite-abi-armeabi-v7a\.apk' -and $releaseText -match 'EverythingMoe\.aab' -and $releaseText -match 'EverythingMoeLite\.aab') "release workflow publishes per-ABI APKs and signed App Bundles"
+    Assert-True ($releaseText -notmatch '-SplitAbi' -and $releaseText -notmatch '-AppBundle' -and $releaseText -notmatch 'EverythingMoe-abi' -and $releaseText -notmatch 'EverythingMoeLite-abi' -and $releaseText -notmatch '\.aab' -and $releaseText -match 'EverythingMoe\.apk' -and $releaseText -match 'EverythingMoeLite\.apk' -and $releaseText -match 'release-notes/\$tag\.md' -and $releaseText -match '--notes-file' -and $releaseText -match 'Added' -and $releaseText -match 'Removed') "release workflow publishes two universal APKs, content packs and curated notes"
 }
 
 
@@ -681,8 +681,8 @@ $pdfToolsAudit = Get-Content (Join-Path $app "PdfToolsActivity.java") -Raw
 Assert-True (Test-Path (Join-Path $root "assets/sRGB-v2-micro.icc")) "sRGB ICC profile asset exists"
 Assert-True ($pdfAAudit -match 'PDOutputIntent' -and $pdfAAudit -match 'pdfaid:part' -and $pdfAAudit -match 'pdfaid:conformance' -and $pdfAAudit -match 'getDocument\(\)\.setVersion\(1\.7f\)' -and $pdfToolsAudit -match 'PdfA\.archive\(' -and $pdfKitAudit -notmatch 'if \(rotation == 0\)' -and $pdfKitAudit -match 'tp\.getX\(\)' -and $pdfKitAudit -match 'tp\.getY\(\)') "PDF archive adds PDF/A-2b markers and redaction covers rotated pages"
 
-# 20. Offline calls (v1.200): Air features on the home row, editable Storage/Backup names.
-foreach ($callFile in @("CallActivity.java", "CallSession.java", "CallManager.java", "CallCastService.java", "CallFloatService.java", "CallOwner.java", "CallMp4.java", "CallUtil.java")) {
+# 20. Offline calls (v1.200, v1.201): Air features on the home row, profile sync, chat backup, chat head.
+foreach ($callFile in @("CallActivity.java", "CallSession.java", "CallManager.java", "CallCastService.java", "CallFloatService.java", "CallOwner.java", "CallMp4.java", "CallUtil.java", "CallBackup.java")) {
     Assert-True (Test-Path (Join-Path $app $callFile)) "$callFile exists"
 }
 foreach ($callIcon in @("ic_call.xml", "ic_vc.xml", "ic_att.xml", "ic_mic.xml", "ic_snd.xml", "ic_cm.xml", "ic_chat.xml", "ic_person.xml", "ic_float.xml", "ic_find.xml", "call_photo.xml", "call_gallery.xml", "call_video.xml", "call_file.xml", "call_screen.xml")) {
@@ -696,7 +696,16 @@ Assert-True ($callSessionText -match 'PORT = 8988' -and $callSessionText -match 
 $callManagerText = Get-Content (Join-Path $app "CallManager.java") -Raw
 Assert-True ($callManagerText -match 'MODE_IN_COMMUNICATION' -and $callManagerText -match 'Camera\.open' -and $callManagerText -match 'new CallMp4' -and $callManagerText -match 'AudioRecord' -and $callManagerText -match 'AudioTrack' -and $callManagerText -match 'send\(\x27P\x27' -and $callManagerText -match 'send\(\x27V\x27' -and $callManagerText -match 'send\(\x27R\x27') "CallManager carries audio, video, call controls and recording"
 $callActivityText = Get-Content (Join-Path $app "CallActivity.java") -Raw
-Assert-True ($callActivityText -match 'TYPE_APPLICATION_OVERLAY' -and $callActivityText -match 'createScreenCaptureIntent' -and $callActivityText -match 'MediaStore\.Downloads' -and $callActivityText -match 'MediaRecorder' -and $callActivityText -match 'voice_' -and $callActivityText -match 'CallOwner\.load' -and $callActivityText -match 'action\("Import"' -and $callActivityText -match 'setBlocked\(') "CallActivity has screen share, camera, files, voice, profile, blocking, owner key and export"
+Assert-True ($callActivityText -match 'TYPE_APPLICATION_OVERLAY' -and $callActivityText -match 'createScreenCaptureIntent' -and $callActivityText -match 'MediaStore\.Downloads' -and $callActivityText -match 'MediaRecorder' -and $callActivityText -match 'voice_' -and $callActivityText -notmatch 'Creator key' -and $callActivityText -notmatch 'CallOwner\.load' -and $callActivityText -match 'setBlocked\(') "CallActivity has screen share, camera, files, voice, profile, blocking and export, without the creator key card"
+$callBackupText = Get-Content (Join-Path $app "CallBackup.java") -Raw
+Assert-True ($callSessionText -match 'Profiles\.name\(app\)' -and $callSessionText -match 'Profiles\.photoFile\(app\)' -and $callSessionText -match 'syncProfileFromApp' -and $callActivityText -match 'Synced with Google account' -and $callActivityText -match 'Profiles\.copyPhoto') "offline profile follows the app and Google account profile"
+$backupText = Get-Content (Join-Path $app "Backup.java") -Raw
+Assert-True ($backupText -match 'CallBackup\.snapshot' -and $backupText -match 'CallBackup\.restore' -and $callBackupText -match 'sealText' -and $callBackupText -match 'unsealText' -and $callSessionText -match 'DriveSync\.autosave' -and $callActivityText -match 'Sync\.autosave\(this\)' -and $callActivityText -match 'DriveSync\.autosave\(this\)') "Backup and sync keeps and restores offline chats"
+Assert-True ($callActivityText -match 'bubbleUp\(\)' -and $callActivityText -match 'expandBubble\(\)' -and $callActivityText -match 'Chat head' -and $callActivityText -match 'FLAG_NOT_FOCUSABLE' -and $callActivityText -match 'teardownOverlay\(\)') "floating chat shrinks to a movable chat-head bubble"
+$versionNow = ([xml](Get-Content (Join-Path $root "AndroidManifest.xml") -Raw)).manifest.GetAttribute("versionName", "http://schemas.android.com/apk/res/android")
+$notesNow = Join-Path $root ("release-notes/v" + $versionNow + ".md")
+$notesText = if (Test-Path $notesNow) { Get-Content $notesNow -Raw } else { "" }
+Assert-True ((Test-Path $notesNow) -and ($notesText -match '\*\*Added\*\*') -and ($notesText -match '\*\*Fixed\*\*') -and ($notesText -match '\*\*Removed\*\*') -and ($notesText -match '\*\*Unchanged\*\*')) "release notes for the current version use Added, Fixed, Removed and Unchanged"
 Assert-True ($managerUi -match 'STORAGE\.equals\(id\)' -and $managerUi -match 'BACKUP\.equals\(id\)' -and $managerUi -match 'CALL\.equals\(id\)' -and $managerUi -match 'R\.drawable\.ic_edit' -and $managerUi -match 'ImageView editIcon') "Storage, Backup and Call have their own icons and the edit button uses the new pencil"
 Assert-True ($settingsNow -match 'ManagerUi\.managerRow\(this, ManagerUi\.STORAGE' -and $settingsNow -match 'ManagerUi\.managerRow\(this, ManagerUi\.BACKUP') "Settings shows Storage and Backup as editable manager rows with their icons"
 $storageHeaderText = Get-Content (Join-Path $app "StorageActivity.java") -Raw

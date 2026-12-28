@@ -1,7 +1,7 @@
-# EverythingMoe — open plan (2026-12-28, at v1.200)
+# EverythingMoe — open plan (2026-12-28, at v1.201)
 
-This file lists only what is still open. Items fixed or added in v1.197, v1.198, v1.199
-and v1.200 were removed. No Gradle: builds use `build.ps1`, checks use `check.ps1`, tests use
+This file lists only what is still open. Items fixed or added in v1.197, v1.198, v1.199,
+v1.200 and v1.201 were removed. No Gradle: builds use `build.ps1`, checks use `check.ps1`, tests use
 `run-tests.ps1`.
 
 ## 0. Fixed rule — do not change the storage layer again
@@ -56,10 +56,11 @@ plus `.pdf`. Legacy binary `.doc`, `.xls` and `.ppt` are not supported.
 
 - Full carries FFmpegKit and ships **arm64-v8a only**; lite carries WireGuard only and ships
   arm64-v8a + armeabi-v7a. Full does not install on 32-bit ARM phones.
-- Release CI now builds both universal APKs, signed App Bundles, per-ABI APKs for full and
-  lite, and checks pinned Maven coordinates against OSV advisories. The full build is not
-  smoke-tested on an x86_64 emulator because its FFmpeg native code is arm64 only; decide
-  whether a full x86_64 test build is worth the extra size and CI time.
+- Release CI builds the two universal APKs and the content packs only; the duplicate
+  App Bundles and per-ABI APKs were removed in v1.201. It checks pinned Maven coordinates
+  against OSV advisories. The full build is not smoke-tested on an x86_64 emulator because
+  its FFmpeg native code is arm64 only; decide whether a full x86_64 test build is worth
+  the extra size and CI time.
 
 ## 5. Phone verification backlog (RMX5003)
 
@@ -105,7 +106,9 @@ Still not checked on the phone:
 - Bump `versionName` and `versionCode` in `AndroidManifest.xml`; the tag must be `v<versionName>`.
 - Build lite + full, `check.ps1` passes, `run-tests.ps1` passes, phone test on RMX5003, phone
   left on launcher.
-- Commit, tag `vX.YZ`, push. CI publishes the release assets. Check them and their digests.
+- Commit, tag `vX.YZ`, push. Add `EverythingMoe/release-notes/vX.YZ.md` with Added, Fixed,
+  Removed and Unchanged sections before the tag. CI publishes the release assets and uses
+  that file as the release body. Check the assets and their digests.
 - Do not add `Ui.label(…, "literal")` with a literal; use `strings.xml` + `values-bn/strings.xml`.
 - Do not add new `catch (... ignored)` (cap 436).
 - No raw `new Thread(` outside `Bg.java`; no `Executors.new` outside `Bg.java`/`DnsVpnService.java`.
