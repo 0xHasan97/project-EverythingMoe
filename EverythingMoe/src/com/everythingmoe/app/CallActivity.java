@@ -3381,7 +3381,9 @@ public class CallActivity extends Activity implements CallSession.Listener {
         View grip = new View(this);
         grip.setBackground(Ui.rounded(this, Ui.TEXT_DIM, Ui.TEXT_DIM, 4f));
         dragBar.addView(grip, new LinearLayout.LayoutParams(dp(48), dp(6)));
-        dragBar.addView(new View(this), weight(1f));
+        // A plain View with WRAP_CONTENT takes the full window height, which made the
+        // drag bar cover the whole chat. Keep this spacer one pixel tall.
+        dragBar.addView(new View(this), new LinearLayout.LayoutParams(0, dp(1), 1f));
         TextView chatsButton = pill("Chats", Ui.SURFACE, Ui.STROKE, Ui.TEXT, new Runnable() {
             @Override
             public void run() {

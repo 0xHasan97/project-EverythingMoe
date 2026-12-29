@@ -724,6 +724,7 @@ $storageHeaderText = Get-Content (Join-Path $app "StorageActivity.java") -Raw
 $backupHeaderText = Get-Content (Join-Path $app "BackupActivity.java") -Raw
 Assert-True ($storageHeaderText -match 'ManagerUi\.header\(this, ManagerUi\.STORAGE' -and $backupHeaderText -match 'ManagerUi\.header\(this, ManagerUi\.BACKUP') "Storage and Backup windows use the same icon and editable name header"
 Assert-True ($testText -match 'CallUtil\.safeName\(' -and $testText -match 'CallUtil\.unique\(') "tests cover the offline call name helpers"
+Assert-True ($callActivityText -match 'new LinearLayout\.LayoutParams\(0, dp\(1\), 1f\)' -and $callActivityText -notmatch 'dragBar\.addView\(new View\(this\), weight\(1f\)\)') "the float chat drag bar keeps one row height so the chat content is visible"
 
 if ($failed -gt 0) {
     Write-Host "$failed check(s) failed" -ForegroundColor Red
