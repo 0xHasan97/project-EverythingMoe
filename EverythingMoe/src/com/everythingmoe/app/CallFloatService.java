@@ -38,6 +38,12 @@ public class CallFloatService extends Service {
                 .setContentIntent(pending)
                 .build();
         startForeground(12, notification);
+        CallActivity screen = CallActivity.active;
+        if (screen == null || !screen.isFloating()) {
+            // Restarted after the system killed the app: there is no floating window left.
+            stopForeground(true);
+            stopSelf();
+        }
         return START_NOT_STICKY;
     }
 }

@@ -107,7 +107,8 @@ final class CallSession {
     private static final int CHUNK = 262144;
 
     private final Context app;
-    private final Listener listener;
+    /** The screen that shows this link, or the keep service when no screen is open. */
+    private volatile Listener listener;
     private final Handler main = new Handler(Looper.getMainLooper());
     private final SharedPreferences prefs;
     private final File dir;
@@ -134,6 +135,7 @@ final class CallSession {
     private volatile boolean verifyShown;
     private volatile boolean pairProofSent;
     private volatile boolean profileSent;
+    private volatile boolean manualClose;
     private String verifyCode = "";
     private volatile long lastActive = System.currentTimeMillis();
     private volatile SecretKeySpec key;
@@ -237,6 +239,23 @@ final class CallSession {
                 return;
             }
         }
+    }
+
+    /** Moves the events to the new owner without touching the socket or the chat. */
+    void setListener(Listener listener) {
+        if (listener != null) {
+            this.listener = listener;
+        }
+    }
+
+    boolean manualClose() {
+        return manualClose;
+    }
+
+    /** Disconnect asked by the user or by the timer: no auto reconnect after this. */
+    void closeManually() {
+        manualClose = true;
+        close();
     }
 
     boolean running() {
@@ -407,6 +426,7 @@ final class CallSession {
             verifyShown = false;
             pairProofSent = false;
             profileSent = false;
+            manualClose = false;
             verifyCode = "";
             lastActive = System.currentTimeMillis();
             key = null;

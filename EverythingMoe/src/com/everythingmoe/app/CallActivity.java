@@ -73,8 +73,10 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.Date;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 
 /**
@@ -206,7 +208,15 @@ public class CallActivity extends Activity implements CallSession.Listener {
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         setContentView(shell);
         SystemBars.install(this, shell);
-        session = new CallSession(this, this);
+        CallSession shared = CallKeepService.session();
+        if (shared != null && !shared.manualClose()) {
+            // The keep service still has the link from before the screen was closed.
+            session = shared;
+            manualDisconnect = false;
+            session.setListener(this);
+        } else {
+            session = new CallSession(this, this);
+        }
         calls = new CallManager(this, session);
         p2p = (WifiP2pManager) getSystemService(WIFI_P2P_SERVICE);
         if (p2p == null) {
@@ -243,7 +253,6 @@ public class CallActivity extends Activity implements CallSession.Listener {
         active = this;
         resumed = true;
         cancelBackgroundStop();
-        stopKeepService();
         if (paintedTheme != Themes.stamp(this)) {
             recreate();
             return;
@@ -251,6 +260,7 @@ public class CallActivity extends Activity implements CallSession.Listener {
         if (floating) {
             dock();
         }
+        shareLink();
         handleIntent(getIntent());
         int profileVersion = Profiles.version(this);
         if (profileVersion != profilesSeen) {
@@ -276,7 +286,7 @@ public class CallActivity extends Activity implements CallSession.Listener {
                 }
             }
         });
-        if (!session.running() && !manualDisconnect) {
+        if (!session.running() && !manualDisconnect && !session.manualClose()) {
             lastAutoTry = 0L;
             autoAttempting = false;
             autoReconnectIfNeeded();
@@ -288,7 +298,7 @@ public class CallActivity extends Activity implements CallSession.Listener {
     protected void onPause() {
         resumed = false;
         super.onPause();
-        if (!floating && session != null && session.running()) {
+        if (session != null && session.running()) {
             startKeepService();
         }
     }
@@ -320,38 +330,53 @@ public class CallActivity extends Activity implements CallSession.Listener {
         }
         cancelBackgroundStop();
         cancelAutoRetry();
-        stopKeepService();
         stopVoice(false);
         stopVoicePlay();
-        calls.end(false);
         stopCast(false);
-        removeFloat();
-        boolean dropGroup = manualDisconnect || !session.autoReconnect();
-        session.close();
-        if (p2p != null && channel != null) {
-            p2p.cancelConnect(channel, new WifiP2pManager.ActionListener() {
-                @Override
-                public void onSuccess() {
-                    // The pending request is gone.
-                }
-
-                @Override
-                public void onFailure(int reason) {
-                    // Nothing was pending.
-                }
-            });
-            if (dropGroup) {
-                p2p.removeGroup(channel, new WifiP2pManager.ActionListener() {
+        dismissFrame();
+        boolean keepLink = session != null && !manualDisconnect && !session.manualClose()
+                && ((session.running() && (session.chatHead() || session.autoReconnect()))
+                    || (session.autoReconnect() && session.lastPeerAddress().length() > 0));
+        if (keepLink) {
+            // Swiped away or closed: the keep service takes the link, heads and reconnect.
+            Map<String, Integer> unread = new LinkedHashMap<String, Integer>();
+            for (ChatHead head : heads) {
+                unread.put(head.peerId, head.unread);
+            }
+            calls.end(true);
+            removeFloat();
+            CallKeepService.handoff(this, session, unread);
+        } else {
+            calls.end(false);
+            removeFloat();
+            stopKeepService();
+            boolean dropGroup = manualDisconnect || !session.autoReconnect();
+            session.close();
+            if (p2p != null && channel != null) {
+                p2p.cancelConnect(channel, new WifiP2pManager.ActionListener() {
                     @Override
                     public void onSuccess() {
-                        // The local group is gone.
+                        // The pending request is gone.
                     }
 
                     @Override
                     public void onFailure(int reason) {
-                        // There was no group to remove.
+                        // Nothing was pending.
                     }
                 });
+                if (dropGroup) {
+                    p2p.removeGroup(channel, new WifiP2pManager.ActionListener() {
+                        @Override
+                        public void onSuccess() {
+                            // The local group is gone.
+                        }
+
+                        @Override
+                        public void onFailure(int reason) {
+                            // There was no group to remove.
+                        }
+                    });
+                }
             }
         }
         super.onDestroy();
@@ -413,6 +438,9 @@ public class CallActivity extends Activity implements CallSession.Listener {
     public void onConnectionChanged() {
         if (!alive()) {
             return;
+        }
+        if (session.running()) {
+            shareLink();
         }
         if (session.connected() && verifyPop != null) {
             verifyPop.dismiss();
@@ -606,12 +634,13 @@ public class CallActivity extends Activity implements CallSession.Listener {
         if (shownId.length() > 0 && !session.chatIds().contains(shownId)) {
             shownId = "";
         }
-        if (!manualDisconnect && session.autoReconnect()
+        if (!manualDisconnect && !session.manualClose() && session.autoReconnect()
                 && session.lastPeerAddress().length() > 0) {
             main.postDelayed(new Runnable() {
                 @Override
                 public void run() {
-                    if (alive() && !manualDisconnect && !session.running()) {
+                    if (alive() && !manualDisconnect && !session.manualClose()
+                            && !session.running()) {
                         autoReconnectIfNeeded();
                     }
                 }
@@ -698,14 +727,14 @@ public class CallActivity extends Activity implements CallSession.Listener {
         autoAttempting = false;
         cancelBackgroundStop();
         cancelAutoRetry();
-        stopKeepService();
         if (calls.active()) {
             calls.end(true);
         }
         if (casting) {
             stopCast(true);
         }
-        session.close();
+        session.closeManually();
+        stopKeepService();
         if (p2p != null && channel != null) {
             p2p.cancelConnect(channel, new WifiP2pManager.ActionListener() {
                 @Override
@@ -760,8 +789,8 @@ public class CallActivity extends Activity implements CallSession.Listener {
                 }
                 nearby.clear();
                 nearby.addAll(list.getDeviceList());
-                if (autoAttempting && !manualDisconnect && !session.running()
-                        && session.lastPeerAddress().length() > 0) {
+                if (autoAttempting && !manualDisconnect && !session.manualClose()
+                        && !session.running() && session.lastPeerAddress().length() > 0) {
                     String saved = session.lastPeerAddress();
                     for (WifiP2pDevice device : nearby) {
                         if (saved.equals(device.deviceAddress)) {
@@ -803,20 +832,19 @@ public class CallActivity extends Activity implements CallSession.Listener {
         });
     }
 
-    private void startKeepService() {
-        Intent keep = new Intent(this, CallKeepService.class);
-        try {
-            if (Build.VERSION.SDK_INT >= 26) {
-                startForegroundService(keep);
-            } else {
-                startService(keep);
-            }
-        } catch (Exception e) {
-            // The link still runs while the app stays in memory.
+    /** Gives the link to the foreground keep service so it survives this screen. */
+    private void shareLink() {
+        if (session != null && (session.running() || CallKeepService.session() == session)) {
+            CallKeepService.attach(this, session);
         }
     }
 
+    private void startKeepService() {
+        shareLink();
+    }
+
     private void stopKeepService() {
+        CallKeepService.detach(this);
         stopService(new Intent(this, CallKeepService.class));
     }
 
@@ -838,14 +866,16 @@ public class CallActivity extends Activity implements CallSession.Listener {
     private void scheduleAutoRetry() {
         cancelAutoRetry();
         if (!alive() || manualDisconnect || session == null || session.running()
-                || !session.autoReconnect() || session.lastPeerAddress().length() == 0) {
+                || session.manualClose() || !session.autoReconnect()
+                || session.lastPeerAddress().length() == 0) {
             return;
         }
         autoRetry = new Runnable() {
             @Override
             public void run() {
                 autoRetry = null;
-                if (!alive() || manualDisconnect || !session.autoReconnect() || session.running()) {
+                if (!alive() || manualDisconnect || session.manualClose()
+                        || !session.autoReconnect() || session.running()) {
                     return;
                 }
                 autoAttempting = false;
@@ -873,8 +903,8 @@ public class CallActivity extends Activity implements CallSession.Listener {
                 if (casting) {
                     stopCast(true);
                 }
+                session.closeManually();
                 stopKeepService();
-                session.close();
                 if (p2p != null && channel != null) {
                     p2p.removeGroup(channel, new WifiP2pManager.ActionListener() {
                         @Override
@@ -911,7 +941,8 @@ public class CallActivity extends Activity implements CallSession.Listener {
 
     private void autoReconnectIfNeeded() {
         if (p2p == null || channel == null || session == null || session.running()
-                || manualDisconnect || !session.autoReconnect() || !hasNearby()) {
+                || manualDisconnect || session.manualClose() || !session.autoReconnect()
+                || !hasNearby()) {
             return;
         }
         final String address = session.lastPeerAddress();
@@ -1114,7 +1145,8 @@ public class CallActivity extends Activity implements CallSession.Listener {
             if ("accept".equals(action)) {
                 calls.accept();
             } else if ("decline".equals(action)) {
-                calls.end(true);
+                calls.decline();
+                CallNotify.clearIncoming(this);
             }
         }
         String peer = intent.getStringExtra(CallNotify.EXTRA_PEER);

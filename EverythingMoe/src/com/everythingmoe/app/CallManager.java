@@ -69,6 +69,8 @@ final class CallManager {
     private volatile boolean camOff;
     private volatile boolean busy;
     private volatile boolean remoteBusy;
+    private volatile boolean wantAccept;
+    private volatile boolean wantDecline;
     private volatile boolean myRec;
     private volatile boolean peerRec;
     private volatile boolean front = true;
@@ -142,6 +144,8 @@ final class CallManager {
             host.dock();
         }
         video = wantsVideo;
+        wantAccept = false;
+        wantDecline = false;
         state = 1;
         screen();
         CallNotify.ongoingCall(host, host.callDisplayName(), wantsVideo, "Calling\u2026");
@@ -164,13 +168,30 @@ final class CallManager {
     }
 
     void accept() {
+        if (state == 0 || state == 1) {
+            // The call screen woke from a notification before the ring signal arrived.
+            wantAccept = true;
+            wantDecline = false;
+            return;
+        }
         if (state != 2) {
             return;
         }
+        wantAccept = false;
         if (permitted(video, 11)) {
             send('A', new byte[0]);
             connected();
         }
+    }
+
+    /** Decline from a notification; the ring signal may still be on its way. */
+    void decline() {
+        if (state == 0 || state == 1) {
+            wantAccept = false;
+            wantDecline = true;
+            return;
+        }
+        end(true);
     }
 
     /** Called from the network reader with the decrypted call payload. */
@@ -235,6 +256,13 @@ final class CallManager {
             public void run() {
                 if (control == 'O') {
                     if (state == 0) {
+                        if (wantDecline) {
+                            wantDecline = false;
+                            wantAccept = false;
+                            CallNotify.clearIncoming(host);
+                            send('D', new byte[0]);
+                            return;
+                        }
                         if (host.isFloating()) {
                             host.front();
                             host.dock();
@@ -244,6 +272,9 @@ final class CallManager {
                         screen();
                         CallNotify.incomingCall(host, host.callDisplayName(), video);
                         timeout();
+                        if (wantAccept) {
+                            accept();
+                        }
                     } else {
                         send('D', new byte[0]);
                     }
@@ -796,8 +827,12 @@ final class CallManager {
 
     void end(boolean tellPeer) {
         if (state == 0) {
+            wantAccept = false;
+            wantDecline = false;
             return;
         }
+        wantAccept = false;
+        wantDecline = false;
         record(false);
         if (tellPeer) {
             send(state == 2 ? 'D' : 'E', new byte[0]);
