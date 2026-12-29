@@ -94,6 +94,8 @@ public class CallActivity extends Activity implements CallSession.Listener {
     private static final int REQ_CAMERA = 13;
     private static final int REQ_AVATAR = 15;
     private static final int REQ_NOTIFY = 18;
+    /** A background auto reconnect is tried again at this interval (10 to 20 seconds). */
+    private static final long AUTO_RETRY_MS = 15000L;
 
     static volatile CallActivity active;
 
@@ -125,6 +127,7 @@ public class CallActivity extends Activity implements CallSession.Listener {
     private boolean manualDisconnect;
     private boolean autoAttempting;
     private long lastAutoTry;
+    private Runnable autoRetry;
     private Runnable backgroundStop;
     private volatile boolean castInFlight;
     private volatile boolean aliveFlag = true;
@@ -277,6 +280,7 @@ public class CallActivity extends Activity implements CallSession.Listener {
             lastAutoTry = 0L;
             autoAttempting = false;
             autoReconnectIfNeeded();
+            scheduleAutoRetry();
         }
     }
 
@@ -315,6 +319,7 @@ public class CallActivity extends Activity implements CallSession.Listener {
             receiverOn = false;
         }
         cancelBackgroundStop();
+        cancelAutoRetry();
         stopKeepService();
         stopVoice(false);
         stopVoicePlay();
@@ -414,6 +419,7 @@ public class CallActivity extends Activity implements CallSession.Listener {
             verifyPop = null;
         }
         if (session.ready()) {
+            cancelAutoRetry();
             if (chosenAddress.length() == 0 && session.peerId().length() > 0) {
                 String saved = session.savedAddress(session.peerId());
                 if (saved != null && saved.length() > 0) {
@@ -452,12 +458,17 @@ public class CallActivity extends Activity implements CallSession.Listener {
 
     @Override
     public void onVerify(String code) {
-        if (!alive() || verifyPop != null || session.connected()) {
+        if (!alive() || session.connected()) {
             return;
         }
-        if (floating) {
-            front();
-            dock();
+        // A reconnect in the background, or while the app is floating, accepts the
+        // same code on both phones at once and never pops a sheet over another app.
+        if (!resumed || floating || autoAttempting) {
+            session.verify(true);
+            return;
+        }
+        if (verifyPop != null) {
+            return;
         }
         if (verifyPop != null) {
             verifyPop.dismiss();
@@ -605,6 +616,7 @@ public class CallActivity extends Activity implements CallSession.Listener {
                     }
                 }
             }, 1800L);
+            scheduleAutoRetry();
         }
     }
 
@@ -685,6 +697,7 @@ public class CallActivity extends Activity implements CallSession.Listener {
         manualDisconnect = true;
         autoAttempting = false;
         cancelBackgroundStop();
+        cancelAutoRetry();
         stopKeepService();
         if (calls.active()) {
             calls.end(true);
@@ -812,6 +825,35 @@ public class CallActivity extends Activity implements CallSession.Listener {
             main.removeCallbacks(backgroundStop);
             backgroundStop = null;
         }
+    }
+
+    private void cancelAutoRetry() {
+        if (autoRetry != null) {
+            main.removeCallbacks(autoRetry);
+            autoRetry = null;
+        }
+    }
+
+    /** Keeps trying the saved phone every 15 seconds while the link is down. */
+    private void scheduleAutoRetry() {
+        cancelAutoRetry();
+        if (!alive() || manualDisconnect || session == null || session.running()
+                || !session.autoReconnect() || session.lastPeerAddress().length() == 0) {
+            return;
+        }
+        autoRetry = new Runnable() {
+            @Override
+            public void run() {
+                autoRetry = null;
+                if (!alive() || manualDisconnect || !session.autoReconnect() || session.running()) {
+                    return;
+                }
+                autoAttempting = false;
+                autoReconnectIfNeeded();
+                scheduleAutoRetry();
+            }
+        };
+        main.postDelayed(autoRetry, AUTO_RETRY_MS);
     }
 
     private void scheduleBackgroundStop() {
@@ -1093,15 +1135,24 @@ public class CallActivity extends Activity implements CallSession.Listener {
 
     private void linkOptions() {
         Pop sheet = Pop.of(this).heading("Background & auto connect");
-        sheet.body("Auto reconnect opens the link again to the last saved phone and skips "
-                + "the six-byte code with its encrypted key. The timer closes the link after "
-                + "you leave this screen. Messages and calls show on notifications. A new "
-                + "message can also show a chat head like Messenger.");
+        sheet.body("Auto reconnect opens the link again to the last saved phone every 15 "
+                + "seconds in the background and skips the six-byte code with its encrypted "
+                + "key. When the app is not on screen, a trusted code is accepted at once. The "
+                + "timer closes the link after you leave this screen. Messages and calls show "
+                + "on notifications. Float opens the floating chat window and adds a chat head "
+                + "for that chat. Each chat has its own chat head.");
         sheet.action("Auto reconnect: " + (session.autoReconnect() ? "On" : "Off"),
                 Ui.ACCENT, new Runnable() {
                     @Override
                     public void run() {
                         session.setAutoReconnect(!session.autoReconnect());
+                        if (session.autoReconnect() && !session.running()) {
+                            lastAutoTry = 0L;
+                            autoAttempting = false;
+                            scheduleAutoRetry();
+                        } else {
+                            cancelAutoRetry();
+                        }
                         say(session.autoReconnect()
                                 ? "Auto reconnect is on." : "Auto reconnect is off.");
                         render();
@@ -1470,7 +1521,8 @@ public class CallActivity extends Activity implements CallSession.Listener {
             return "\uD83C\uDFA4 Voice message";
         }
         if (entry.kind == CallSession.FILE) {
-            return "\uD83D\uDCC4 " + entry.name;
+            return (MediaFile.isVideo(entry.name) ? "\uD83C\uDFAC " : "\uD83D\uDCC4 ")
+                    + entry.name;
         }
         if (entry.kind == CallSession.TEXT) {
             return entry.text;
@@ -1501,6 +1553,10 @@ public class CallActivity extends Activity implements CallSession.Listener {
             say("Tap Find phones and pick this person nearby to reconnect.");
         }
         render();
+        if (floating) {
+            addChatHead(id, 0);
+            showOverlay();
+        }
     }
 
     private void offerQueue() {
@@ -1891,19 +1947,30 @@ public class CallActivity extends Activity implements CallSession.Listener {
             voiceRow.setOnLongClickListener(saveAction(entry));
             bubble.addView(voiceRow);
         } else {
+            final File file = new File(entry.path);
+            final boolean video = MediaFile.isVideo(entry.name);
             LinearLayout fileRow = row();
             fileRow.setGravity(Gravity.CENTER_VERTICAL);
-            TextView icon = text("\uD83D\uDCCE", 16f, ink, false);
+            TextView icon = text(video ? "\u25B6" : "\uD83D\uDCCE", 16f, ink, false);
             icon.setPadding(0, 0, dp(6), 0);
+            LinearLayout labelBox = column();
             TextView label = text(entry.name, 14f, ink, false);
             label.setMaxLines(2);
             label.setEllipsize(TextUtils.TruncateAt.END);
+            labelBox.addView(label);
+            if (video) {
+                labelBox.addView(text("Video \u00B7 plays in EverythingMoe", 10.5f, dim, false));
+            }
             fileRow.addView(icon);
-            fileRow.addView(label);
+            fileRow.addView(labelBox);
             fileRow.setOnClickListener(new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
-                    fileSheet(entry);
+                    if (video && file.exists()) {
+                        openFile(file, entry.name);
+                    } else {
+                        fileSheet(entry);
+                    }
                 }
             });
             fileRow.setOnLongClickListener(saveAction(entry));
@@ -2537,7 +2604,7 @@ public class CallActivity extends Activity implements CallSession.Listener {
         }
         Pop.of(this).heading(entry.name)
                 .body(sizeLabel(file.length()))
-                .action("Open", Ui.ACCENT, new Runnable() {
+                .action("Open in EverythingMoe", Ui.ACCENT, new Runnable() {
                     @Override
                     public void run() {
                         openFile(file, entry.name);
@@ -2562,15 +2629,12 @@ public class CallActivity extends Activity implements CallSession.Listener {
         return String.format(Locale.US, "%.1f MB", bytes / 1048576.0);
     }
 
+    /** Opens a shared file in this app: video and sound in its players, the rest in its viewer. */
     private void openFile(File file, String name) {
         try {
-            Uri uri = SavedFiles.uriFor(this, file);
-            Intent view = new Intent(Intent.ACTION_VIEW);
-            view.setDataAndType(uri, mimeOf(name));
-            view.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-            startActivity(view);
-        } catch (Exception e) {
-            say("No app can open this file. Save it to Downloads, then open it there.");
+            FileOpen.open(this, Uri.fromFile(file), mimeOf(name), name, file);
+        } catch (Exception openError) {
+            say("Could not open this file in EverythingMoe. Save it to Downloads, then open it there.");
         }
     }
 
@@ -3206,14 +3270,24 @@ public class CallActivity extends Activity implements CallSession.Listener {
         return null;
     }
 
-    /** Float button: starts the background link and shows a chat head for this chat. */
+    /** Float button: opens the floating chat window and adds a chat head for that chat. */
     private void floatAsChatHead() {
         if (floating) {
+            String peer = headPeer();
+            if (peer.length() == 0) {
+                say("Open a chat first, then tap Float to add its chat head.");
+                return;
+            }
+            shownId = peer;
+            profileOpen = false;
+            render();
+            showOverlay();
+            addChatHead(peer, 0);
             return;
         }
         String peer = headPeer();
         if (peer.length() == 0) {
-            say("Open a chat first, then tap Float to make a chat head.");
+            say("Open a chat first, then tap Float to make a floating chat.");
             return;
         }
         shownId = peer;
@@ -3223,9 +3297,8 @@ public class CallActivity extends Activity implements CallSession.Listener {
         if (!floating) {
             return;
         }
-        hideOverlayForHeads();
         addChatHead(peer, 0);
-        say("Chat head is on. Tap it to open the chat. Float again for other chats.");
+        say("Floating chat is on. Tap Chats to pick another chat; each chat has its own chat head.");
     }
 
     private void floatUp() {
@@ -3277,6 +3350,20 @@ public class CallActivity extends Activity implements CallSession.Listener {
         grip.setBackground(Ui.rounded(this, Ui.TEXT_DIM, Ui.TEXT_DIM, 4f));
         dragBar.addView(grip, new LinearLayout.LayoutParams(dp(48), dp(6)));
         dragBar.addView(new View(this), weight(1f));
+        TextView chatsButton = pill("Chats", Ui.SURFACE, Ui.STROKE, Ui.TEXT, new Runnable() {
+            @Override
+            public void run() {
+                hideKeyboard();
+                shownId = "";
+                profileOpen = false;
+                render();
+                showOverlay();
+            }
+        });
+        LinearLayout.LayoutParams chatsParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, dp(32));
+        chatsParams.rightMargin = dp(6);
+        dragBar.addView(chatsButton, chatsParams);
         TextView headButton = pill("Chat head", Ui.SURFACE, Ui.STROKE, Ui.TEXT, new Runnable() {
             @Override
             public void run() {
@@ -3369,6 +3456,7 @@ public class CallActivity extends Activity implements CallSession.Listener {
             overlayParams.x = Math.max(0, Math.min(metrics.widthPixels - dp(40), overlayParams.x));
             overlayParams.y = Math.max(0, Math.min(metrics.heightPixels - dp(40), overlayParams.y));
             wm.addView(overlayBox, overlayParams);
+            overlayBox.requestLayout();
             for (ChatHead head : heads) {
                 if (head.view != null && head.params != null) {
                     if (head.view.getParent() != null) {

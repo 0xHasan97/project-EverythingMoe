@@ -76,7 +76,7 @@ public final class DriveAuthActivity extends Activity {
             fail("That answer did not come from this request");
             return;
         }
-        status.setText("Setting up the private Drive folder...");
+        status.setText("Setting up the EverythingMoe folder in your Drive...");
         Bg.thread(new Runnable() {
             @Override
             public void run() {

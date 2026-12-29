@@ -102,11 +102,6 @@ final class CallSession {
         String name;
     }
 
-    private static final class VideoFrame {
-        byte[] payload;
-        Runnable after;
-    }
-
     static final String CHAT_KEY_ALIAS = "em_call_history";
     private static final int MAX_FRAME = 1048576;
     private static final int CHUNK = 262144;
@@ -125,8 +120,8 @@ final class CallSession {
     private final Object logLock = new Object();
     private final LinkedBlockingQueue<Runnable> sendQueue = new LinkedBlockingQueue<Runnable>();
     private final LinkedBlockingQueue<Runnable> streamQueue = new LinkedBlockingQueue<Runnable>();
-    private final LinkedBlockingQueue<VideoFrame> videoQueue =
-            new LinkedBlockingQueue<VideoFrame>(1);
+    private final Object videoLock = new Object();
+    private byte[] pendingVideo;
     private final SecureRandom random = new SecureRandom();
     private final SimpleDateFormat shortDate = new SimpleDateFormat("d MMM", Locale.US);
 
@@ -204,21 +199,25 @@ final class CallSession {
             @Override
             public void run() {
                 while (true) {
-                    try {
-                        VideoFrame frame = videoQueue.take();
-                        try {
-                            if (ok) {
-                                put((byte) 75, frame.payload, frame.payload.length);
-                            }
-                        } catch (Exception e) {
-                            status("Send failed. Reconnect and try again.");
-                        } finally {
-                            if (frame.after != null) {
-                                frame.after.run();
+                    byte[] next;
+                    synchronized (videoLock) {
+                        while (pendingVideo == null) {
+                            try {
+                                videoLock.wait();
+                            } catch (InterruptedException stop) {
+                                return;
                             }
                         }
-                    } catch (InterruptedException stop) {
-                        return;
+                        next = pendingVideo;
+                        pendingVideo = null;
+                    }
+                    if (!ok) {
+                        continue;
+                    }
+                    try {
+                        put((byte) 75, next, next.length);
+                    } catch (Exception e) {
+                        status("Send failed. Reconnect and try again.");
                     }
                 }
             }
@@ -417,6 +416,9 @@ final class CallSession {
             peerName = "Friend";
             peerBio = "";
             peerPhoto = null;
+            synchronized (videoLock) {
+                pendingVideo = null;
+            }
             closeSockets();
             status("Securing connection...");
             Bg.start(new Runnable() {
@@ -875,27 +877,22 @@ final class CallSession {
         sendSmall((byte) 75, payload, null);
     }
 
-    /** Sends one camera frame on its own queue; a slow frame is dropped, not queued. */
-    void sendVideo(byte[] jpeg, final Runnable after) {
-        if (!ok || jpeg == null || jpeg.length == 0) {
-            if (after != null) {
-                after.run();
-            }
+    /**
+     * Sends one camera frame. The newest frame replaces any frame still waiting, and the
+     * sender thread never waits for a frame callback, so video cannot stop on a lost flag.
+     * A frame that would not fit the receiver limit is dropped instead of closing the link.
+     */
+    void sendVideo(byte[] jpeg) {
+        if (!ok || jpeg == null || jpeg.length == 0 || jpeg.length > MAX_FRAME - 64) {
             return;
         }
         lastActive = System.currentTimeMillis();
         byte[] payload = new byte[jpeg.length + 1];
         payload[0] = 'V';
         System.arraycopy(jpeg, 0, payload, 1, jpeg.length);
-        VideoFrame frame = new VideoFrame();
-        frame.payload = payload;
-        frame.after = after;
-        if (!videoQueue.offer(frame)) {
-            VideoFrame dropped = videoQueue.poll();
-            if (dropped != null && dropped.after != null) {
-                dropped.after.run();
-            }
-            videoQueue.offer(frame);
+        synchronized (videoLock) {
+            pendingVideo = payload;
+            videoLock.notifyAll();
         }
     }
 
@@ -1579,6 +1576,9 @@ final class CallSession {
             sent = 0;
             got = 0;
             sid = null;
+            synchronized (videoLock) {
+                pendingVideo = null;
+            }
             peerPhoto = null;
             peerBio = "";
             peerId = "";

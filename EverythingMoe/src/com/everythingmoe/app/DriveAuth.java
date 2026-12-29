@@ -18,8 +18,10 @@ import java.security.SecureRandom;
 
 /**
  * Google's own OAuth for this app: authorization code with PKCE, an Android client ID,
- * and only the drive.appdata scope. The browser asks the account holder once; the app
- * never sees a Google password and never reads the browser's cookies.
+ * and only the drive.file scope. That scope is not sensitive, so the app writes its
+ * backup into its own EverythingMoe folder and needs no Google verification review.
+ * The browser asks the account holder once; the app never sees a Google password and
+ * never reads the browser's cookies.
  */
 final class DriveAuth {
 
@@ -34,7 +36,7 @@ final class DriveAuth {
     private static final String AUTH = "https://accounts.google.com/o/oauth2/v2/auth";
     private static final String TOKEN = "https://oauth2.googleapis.com/token";
     private static final String TAG = "EverythingMoeDrive";
-    private static final String SCOPE = "https://www.googleapis.com/auth/drive.appdata";
+    static final String SCOPE = "https://www.googleapis.com/auth/drive.file";
 
     private DriveAuth() {
     }
@@ -54,6 +56,12 @@ final class DriveAuth {
         } catch (Exception e) {
             return false;
         }
+    }
+
+    /** True when the stored consent includes the drive.file scope of the new folder. */
+    static boolean scopeOk(Context context) {
+        String scope = prefs(context).getString("scope", "");
+        return scope.contains("auth/drive.file");
     }
 
     /** Starts the consent flow and returns the URL to open in the browser. */
@@ -159,6 +167,10 @@ final class DriveAuth {
         SharedPreferences.Editor editor = prefs(context).edit()
                 .putString("access", SecretBox.seal(access))
                 .putLong("expires", System.currentTimeMillis() + seconds * 1000L);
+        String scope = answer.optString("scope", "");
+        if (scope.length() > 0) {
+            editor.putString("scope", scope);
+        }
         if (refresh.length() > 0) {
             editor.putString("refresh", SecretBox.seal(refresh));
         }

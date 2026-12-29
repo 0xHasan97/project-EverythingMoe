@@ -14,9 +14,10 @@ import org.json.JSONObject;
 import java.security.SecureRandom;
 
 /**
- * One backup file in the private appDataFolder of the connected Google account. The
- * account consent is OAuth; no passphrase is involved. The file is sealed with a random
- * key that also lives in that private folder, so a reinstall can read it again.
+ * One backup file in the EverythingMoe folder of the connected Google account's Drive.
+ * The account consent is OAuth with the drive.file scope; no passphrase is involved.
+ * The file is sealed with a random key that lives in the same folder, so a reinstall
+ * can read it again. The folder is visible in My Drive and survives a new phone.
  */
 final class DriveSync {
 
@@ -41,7 +42,7 @@ final class DriveSync {
     }
 
     static boolean connected(Context context) {
-        return DriveAuth.connected(context);
+        return DriveAuth.connected(context) && DriveAuth.scopeOk(context);
     }
 
     static boolean conflict(Context context) {
@@ -150,7 +151,8 @@ final class DriveSync {
                 } else if (clash) {
                     message = "Drive connected. A backup already exists.";
                 } else {
-                    message = "Google Drive connected";
+                    message = "Google Drive connected. The " + DriveApi.FOLDER
+                            + " folder is in your Drive.";
                 }
                 report(done, true, message);
             } catch (Exception e) {
@@ -168,7 +170,8 @@ final class DriveSync {
                     try {
                         String key = ensureKey(context);
                         upload(context, key);
-                        report(done, true, "Backed up to Google Drive");
+                        report(done, true, "Backed up to the " + DriveApi.FOLDER
+                                + " folder in Google Drive");
                     } catch (Exception e) {
                         prefs(context).edit().putString("lastError", text(e)).apply();
                         report(done, false, "Drive: " + text(e));

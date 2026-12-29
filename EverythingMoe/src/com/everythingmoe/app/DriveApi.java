@@ -13,9 +13,11 @@ import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 
-/** The few Drive v3 calls this app needs: one private file in appDataFolder. */
+/** The few Drive v3 calls this app needs: backup files in the EverythingMoe folder. */
 final class DriveApi {
 
+    static final String FOLDER = "EverythingMoe";
+    private static final String FOLDER_MIME = "application/vnd.google-apps.folder";
     private static final String BASE = "https://www.googleapis.com/drive/v3";
     private static final String UPLOAD = "https://www.googleapis.com/upload/drive/v3";
     private static final int MAX = 48 * 1024 * 1024;
@@ -23,10 +25,47 @@ final class DriveApi {
     private DriveApi() {
     }
 
-    static JSONObject find(Context context, String name) throws Exception {
+    /** Id of the EverythingMoe folder in My Drive; the folder is made on first use. */
+    private static String folderId(Context context) throws Exception {
         String url = Uri.parse(BASE + "/files").buildUpon()
-                .appendQueryParameter("spaces", "appDataFolder")
-                .appendQueryParameter("q", "name = '" + name + "' and trashed = false")
+                .appendQueryParameter("spaces", "drive")
+                .appendQueryParameter("q", "name = '" + FOLDER + "' and mimeType = '"
+                        + FOLDER_MIME + "' and trashed = false and 'root' in parents")
+                .appendQueryParameter("fields", "files(id,name,modifiedTime)")
+                .build().toString();
+        JSONObject answer = new JSONObject(new String(request(context, "GET", url, null, null),
+                "UTF-8"));
+        JSONArray files = answer.optJSONArray("files");
+        if (files != null && files.length() > 0) {
+            JSONObject found = files.optJSONObject(0);
+            if (found != null && found.optString("id", "").length() > 0) {
+                return found.optString("id");
+            }
+        }
+        JSONObject meta = new JSONObject();
+        meta.put("name", FOLDER);
+        meta.put("mimeType", FOLDER_MIME);
+        JSONArray parents = new JSONArray();
+        parents.put("root");
+        meta.put("parents", parents);
+        String createUrl = Uri.parse(BASE + "/files").buildUpon()
+                .appendQueryParameter("fields", "id,name")
+                .build().toString();
+        JSONObject made = new JSONObject(new String(request(context, "POST", createUrl,
+                "application/json; charset=UTF-8", meta.toString().getBytes("UTF-8")), "UTF-8"));
+        String id = made.optString("id", "");
+        if (id.length() == 0) {
+            throw new IOException("Drive did not make the EverythingMoe folder");
+        }
+        return id;
+    }
+
+    static JSONObject find(Context context, String name) throws Exception {
+        String folder = folderId(context);
+        String url = Uri.parse(BASE + "/files").buildUpon()
+                .appendQueryParameter("spaces", "drive")
+                .appendQueryParameter("q", "name = '" + name + "' and trashed = false and '"
+                        + folder + "' in parents")
                 .appendQueryParameter("fields", "files(id,name,modifiedTime,size)")
                 .build().toString();
         JSONObject answer = new JSONObject(new String(request(context, "GET", url, null, null),
@@ -46,11 +85,12 @@ final class DriveApi {
     }
 
     static JSONObject create(Context context, String name, byte[] body) throws Exception {
+        String folder = folderId(context);
         String boundary = "----EverythingMoe" + System.nanoTime();
         JSONObject meta = new JSONObject();
         meta.put("name", name);
         JSONArray parents = new JSONArray();
-        parents.put("appDataFolder");
+        parents.put(folder);
         meta.put("parents", parents);
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         write(out, ("--" + boundary + "\r\n").getBytes("UTF-8"));
@@ -120,7 +160,12 @@ final class DriveApi {
                 if (error != null && error.optString("message").length() > 0) {
                     message = error.optString("message");
                 }
-            } catch (Exception ignored) {
+            } catch (Exception bad) {
+                message = "Drive answered " + status;
+            }
+            if (status == 403) {
+                message = message + ". Connect Google Drive again to allow the " + FOLDER
+                        + " folder.";
             }
             throw new IOException(message);
         }

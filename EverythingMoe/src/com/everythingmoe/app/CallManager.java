@@ -68,7 +68,6 @@ final class CallManager {
     private volatile boolean speaker;
     private volatile boolean camOff;
     private volatile boolean busy;
-    private volatile boolean videoInFlight;
     private volatile boolean remoteBusy;
     private volatile boolean myRec;
     private volatile boolean peerRec;
@@ -196,35 +195,39 @@ final class CallManager {
             }
             remoteBusy = true;
             final byte[] copy = data;
-            Bg.image(new Runnable() {
-                @Override
-                public void run() {
-                    try {
-                        int quarter = copy[0] & 0xFF;
-                        Bitmap decoded = BitmapFactory.decodeByteArray(copy, 1, copy.length - 1);
-                        final Bitmap turned = turn(decoded, quarter * 90);
-                        if (turned == null) {
-                            return;
-                        }
-                        CallMp4 recorder = mp4;
-                        if (recorder != null) {
-                            recorder.setFrame(turned);
-                        }
-                        host.runOnUiThread(new Runnable() {
-                            @Override
-                            public void run() {
-                                if (remote != null) {
-                                    remote.setImageBitmap(turned);
-                                }
+            try {
+                Bg.image(new Runnable() {
+                    @Override
+                    public void run() {
+                        try {
+                            int quarter = copy[0] & 0xFF;
+                            Bitmap decoded = BitmapFactory.decodeByteArray(copy, 1, copy.length - 1);
+                            final Bitmap turned = turn(decoded, quarter * 90);
+                            if (turned == null) {
+                                return;
                             }
-                        });
-                    } catch (Exception e) {
-                        // One damaged frame is dropped; the next frame continues.
-                    } finally {
-                        remoteBusy = false;
+                            CallMp4 recorder = mp4;
+                            if (recorder != null) {
+                                recorder.setFrame(turned);
+                            }
+                            host.runOnUiThread(new Runnable() {
+                                @Override
+                                public void run() {
+                                    if (remote != null) {
+                                        remote.setImageBitmap(turned);
+                                    }
+                                }
+                            });
+                        } catch (Throwable bad) {
+                            // One damaged frame is dropped; the next frame continues.
+                        } finally {
+                            remoteBusy = false;
+                        }
                     }
-                }
-            });
+                });
+            } catch (RuntimeException rejected) {
+                remoteBusy = false;
+            }
             return;
         }
         main.post(new Runnable() {
@@ -478,7 +481,7 @@ final class CallManager {
         mute = false;
         speaker = video;
         remoteBusy = false;
-        videoInFlight = false;
+        busy = false;
         play.clear();
         AudioManager manager = audio();
         if (manager != null) {
@@ -724,6 +727,15 @@ final class CallManager {
             previewHeight = size != null ? size.height : 480;
             parameters.setPreviewSize(previewWidth, previewHeight);
             cam.setParameters(parameters);
+            try {
+                Camera.Size applied = cam.getParameters().getPreviewSize();
+                if (applied != null && applied.width > 0 && applied.height > 0) {
+                    previewWidth = applied.width;
+                    previewHeight = applied.height;
+                }
+            } catch (RuntimeException unread) {
+                // Keep the requested size when the camera will not report the applied one.
+            }
             surface = new SurfaceTexture(7);
             cam.setPreviewTexture(surface);
             cam.setPreviewCallback(new Camera.PreviewCallback() {
@@ -731,46 +743,49 @@ final class CallManager {
 
                 @Override
                 public void onPreviewFrame(final byte[] frame, Camera camera) {
-                    if (busy || videoInFlight || state != 3
-                            || System.currentTimeMillis() - last < 80) {
+                    if (busy || state != 3 || System.currentTimeMillis() - last < 100) {
                         return;
                     }
                     last = System.currentTimeMillis();
                     busy = true;
                     final byte[] copy = Arrays.copyOf(frame, frame.length);
-                    Bg.compute(new Runnable() {
-                        @Override
-                        public void run() {
-                            try {
-                                ByteArrayOutputStream out = new ByteArrayOutputStream();
-                                out.write(quarter);
-                                new YuvImage(copy, ImageFormat.NV21, previewWidth, previewHeight, null)
-                                        .compressToJpeg(new Rect(0, 0, previewWidth, previewHeight), 50, out);
-                                final byte[] jpeg = out.toByteArray();
-                                videoInFlight = true;
-                                session.sendVideo(jpeg, new Runnable() {
-                                    @Override
-                                    public void run() {
-                                        videoInFlight = false;
+                    final int frameWidth = previewWidth;
+                    final int frameHeight = previewHeight;
+                    try {
+                        Bg.compute(new Runnable() {
+                            @Override
+                            public void run() {
+                                try {
+                                    if (copy.length < frameWidth * frameHeight * 3 / 2) {
+                                        return;
                                     }
-                                });
-                                final Bitmap turned = turn(
-                                        BitmapFactory.decodeByteArray(jpeg, 1, jpeg.length - 1),
-                                        quarter * 90);
-                                host.runOnUiThread(new Runnable() {
-                                    @Override
-                                    public void run() {
-                                        if (cam != null && self != null && turned != null) {
-                                            self.setImageBitmap(turned);
+                                    ByteArrayOutputStream out = new ByteArrayOutputStream();
+                                    out.write(quarter);
+                                    new YuvImage(copy, ImageFormat.NV21, frameWidth, frameHeight, null)
+                                            .compressToJpeg(new Rect(0, 0, frameWidth, frameHeight), 45, out);
+                                    final byte[] jpeg = out.toByteArray();
+                                    session.sendVideo(jpeg);
+                                    final Bitmap turned = turn(
+                                            BitmapFactory.decodeByteArray(jpeg, 1, jpeg.length - 1),
+                                            quarter * 90);
+                                    host.runOnUiThread(new Runnable() {
+                                        @Override
+                                        public void run() {
+                                            if (cam != null && self != null && turned != null) {
+                                                self.setImageBitmap(turned);
+                                            }
                                         }
-                                    }
-                                });
-                            } catch (Exception e) {
-                                // One frame is dropped; the next preview frame continues.
+                                    });
+                                } catch (Throwable bad) {
+                                    // One frame is dropped; the next preview frame continues.
+                                } finally {
+                                    busy = false;
+                                }
                             }
-                            busy = false;
-                        }
-                    });
+                        });
+                    } catch (RuntimeException rejected) {
+                        busy = false;
+                    }
                 }
             });
             cam.startPreview();
@@ -796,7 +811,7 @@ final class CallManager {
             camera(false);
         }
         state = 0;
-        videoInFlight = false;
+        busy = false;
         remoteBusy = false;
         AudioManager manager = audio();
         if (manager != null) {

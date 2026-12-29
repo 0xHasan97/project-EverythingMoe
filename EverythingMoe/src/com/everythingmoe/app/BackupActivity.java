@@ -125,7 +125,10 @@ public final class BackupActivity extends Activity {
         LinearLayout card = card();
         if (!DriveSync.connected(this)) {
             row(card, "Connect Google Drive",
-                    "One Google consent, a private app folder, no passphrase", Ui.ACCENT,
+                    DriveAuth.connected(this)
+                            ? "Reconnect to allow the EverythingMoe folder in your Drive"
+                            : "One Google consent, the EverythingMoe folder in your Drive, no passphrase",
+                    Ui.ACCENT,
                     new Runnable() {
                         @Override
                         public void run() {
@@ -286,8 +289,8 @@ public final class BackupActivity extends Activity {
     private void driveEvery() {
         Pop pop = Pop.of(this)
                 .heading("Back up to Drive every")
-                .body("The system writes to your private Drive folder on this interval,"
-                        + " and the app also saves when it goes away.");
+                .body("The system writes the backup to the EverythingMoe folder in your"
+                        + " Google Drive on this interval, and the app also saves when it goes away.");
         int[] minutes = {15, 30, 60, 180, 360, 0};
         String[] labels = {"Every 15 min", "Every 30 min", "Every 1 hour", "Every 3 hours",
                 "Every 6 hours", "Off"};
