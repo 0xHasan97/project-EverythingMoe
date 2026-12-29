@@ -987,8 +987,11 @@ final class CallSession {
                 editor.putString("last_addr", connAddr);
             }
             editor.apply();
+            File peerPicture = new File(dir, "hp_" + id);
             if (peerPhoto != null && peerPhoto.length > 0) {
-                writeFile(new File(dir, "hp_" + id), peerPhoto);
+                writeFile(peerPicture, peerPhoto);
+            } else if (peerPicture.exists()) {
+                peerPicture.delete();
             }
             if (blocked().contains(id)) {
                 status("This person is blocked.");

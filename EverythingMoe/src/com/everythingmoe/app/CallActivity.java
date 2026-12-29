@@ -113,11 +113,7 @@ public class CallActivity extends Activity implements CallSession.Listener {
     private FrameLayout content;
     private FrameLayout overlayBox;
     private WindowManager.LayoutParams overlayParams;
-    private FrameLayout bubbleView;
-    private WindowManager.LayoutParams bubbleParams;
-    private TextView bubbleBadge;
-    private String bubblePeer = "";
-    private int bubbleUnread;
+    private final List<ChatHead> heads = new ArrayList<ChatHead>();
     private boolean resumed;
     private int profilesSeen;
     private boolean floating;
@@ -132,6 +128,14 @@ public class CallActivity extends Activity implements CallSession.Listener {
     private Runnable backgroundStop;
     private volatile boolean castInFlight;
     private volatile boolean aliveFlag = true;
+
+    private static final class ChatHead {
+        String peerId = "";
+        FrameLayout view;
+        TextView badge;
+        WindowManager.LayoutParams params;
+        int unread;
+    }
 
     private String shownId = "";
     private String status = "Turn Wi-Fi on and keep both phones on this screen. Tap Find phones on both.";
@@ -372,7 +376,8 @@ public class CallActivity extends Activity implements CallSession.Listener {
             render();
             return;
         }
-        if (session != null && session.autoReconnect() && session.running()) {
+        if (session != null && (session.autoReconnect() || session.chatHead())
+                && session.running()) {
             moveTaskToBack(true);
             return;
         }
@@ -504,6 +509,7 @@ public class CallActivity extends Activity implements CallSession.Listener {
         if (!profileOpen) {
             render();
         }
+        refreshHeads();
     }
 
     @Override
@@ -530,44 +536,35 @@ public class CallActivity extends Activity implements CallSession.Listener {
         if (id.length() == 0) {
             return;
         }
-        boolean viewing = !bubbling && shownId.equals(id) && (resumed || floating);
-        if (viewing) {
+        boolean overlayOn = floating && overlayBox != null && overlayBox.getParent() != null;
+        boolean reading = (!floating && resumed && shownId.equals(id))
+                || (overlayOn && shownId.equals(id));
+        if (reading) {
             CallNotify.cancelMessage(this, id);
             return;
         }
         String name = session.peerName();
         String preview = CallSession.preview(kind, payload);
         CallNotify.message(this, id, name, preview);
-        if (bubbling) {
-            alertBubble(id);
-            return;
-        }
-        if (!resumed && !floating && session.chatHead()
-                && Settings.canDrawOverlays(this) && wm != null) {
-            shownId = id;
-            profileOpen = false;
-            render();
-            floatUp();
-            bubbleUp();
-            bubbleUnread = 1;
-            fillBubble();
+        if (!resumed && session.chatHead() && Settings.canDrawOverlays(this) && wm != null) {
+            if (!floating) {
+                floatUp();
+                if (!floating) {
+                    return;
+                }
+                hideOverlayForHeads();
+            }
+            addChatHead(id, 1);
+        } else if (floating) {
+            addChatHead(id, 1);
         }
     }
 
-    /** Updates the chat-head avatar, unread badge and open chat when a new person writes. */
-    private void alertBubble(String id) {
-        if (bubbleView == null) {
-            return;
+    /** Redraws every chat head after a peer changes their name or picture. */
+    private void refreshHeads() {
+        for (ChatHead head : heads) {
+            fillHead(head);
         }
-        if (!id.equals(bubblePeer)) {
-            bubblePeer = id;
-            shownId = id;
-            bubbleUnread = 1;
-            render();
-        } else {
-            bubbleUnread++;
-        }
-        fillBubble();
     }
 
     @Override
@@ -1179,7 +1176,7 @@ public class CallActivity extends Activity implements CallSession.Listener {
         addPill(buttons, "Float", Ui.SURFACE_ALT, Ui.STROKE, Ui.TEXT, new Runnable() {
             @Override
             public void run() {
-                floatUp();
+                floatAsChatHead();
             }
         });
         statusCard.addView(buttons, matchWrap());
@@ -3184,7 +3181,52 @@ public class CallActivity extends Activity implements CallSession.Listener {
         }
     }
 
-    // ------------------------------------------------------------ floating window
+    // ------------------------------------------------------------ floating chat heads
+
+    private String headPeer() {
+        if (shownId.length() > 0) {
+            return shownId;
+        }
+        if (session.peerId().length() > 0) {
+            return session.peerId();
+        }
+        if (session.lastPeerId().length() > 0) {
+            return session.lastPeerId();
+        }
+        return session.recentChatId();
+    }
+
+    private ChatHead findHead(String peerId) {
+        String id = CallUtil.safeId(peerId);
+        for (ChatHead head : heads) {
+            if (head.peerId.equals(id)) {
+                return head;
+            }
+        }
+        return null;
+    }
+
+    /** Float button: starts the background link and shows a chat head for this chat. */
+    private void floatAsChatHead() {
+        if (floating) {
+            return;
+        }
+        String peer = headPeer();
+        if (peer.length() == 0) {
+            say("Open a chat first, then tap Float to make a chat head.");
+            return;
+        }
+        shownId = peer;
+        profileOpen = false;
+        render();
+        floatUp();
+        if (!floating) {
+            return;
+        }
+        hideOverlayForHeads();
+        addChatHead(peer, 0);
+        say("Chat head is on. Tap it to open the chat. Float again for other chats.");
+    }
 
     private void floatUp() {
         if (floating) {
@@ -3300,17 +3342,14 @@ public class CallActivity extends Activity implements CallSession.Listener {
         grip.setOnTouchListener(drag);
         wm.addView(overlayBox, overlayParams);
         floating = true;
+        bubbling = false;
         say("Floating chat is on. Tap Chat head to shrink it, or Dock to return.");
         moveTaskToBack(true);
     }
 
-    /** Shrinks the floating window into a small chat-head bubble over other apps. */
-    private void bubbleUp() {
-        if (!floating || bubbling || overlayBox == null || wm == null) {
-            return;
-        }
-        hideKeyboard();
-        if (overlayBox.getParent() != null) {
+    /** Hides the conversation window but keeps all chat heads on screen. */
+    private void hideOverlayForHeads() {
+        if (overlayBox != null && overlayBox.getParent() != null && wm != null) {
             try {
                 wm.removeView(overlayBox);
             } catch (IllegalArgumentException e) {
@@ -3318,32 +3357,67 @@ public class CallActivity extends Activity implements CallSession.Listener {
             }
         }
         bubbling = true;
-        bubblePeer = shownId.length() > 0 ? shownId
-                : (session.peerId().length() > 0 ? session.peerId()
-                : (session.lastPeerId().length() > 0 ? session.lastPeerId()
-                : session.recentChatId()));
-        if (shownId.length() == 0 && bubblePeer.length() > 0) {
-            shownId = bubblePeer;
-            profileOpen = false;
-            render();
-        }
-        bubbleUnread = 0;
-        final int size = dp(64);
-        bubbleView = new FrameLayout(this);
-        fillBubble();
+    }
 
+    /** Shows the conversation window and keeps the chat heads above it. */
+    private void showOverlay() {
+        if (!floating || overlayBox == null || overlayParams == null || wm == null) {
+            return;
+        }
+        if (overlayBox.getParent() == null) {
+            DisplayMetrics metrics = getResources().getDisplayMetrics();
+            overlayParams.x = Math.max(0, Math.min(metrics.widthPixels - dp(40), overlayParams.x));
+            overlayParams.y = Math.max(0, Math.min(metrics.heightPixels - dp(40), overlayParams.y));
+            wm.addView(overlayBox, overlayParams);
+            for (ChatHead head : heads) {
+                if (head.view != null && head.params != null) {
+                    if (head.view.getParent() != null) {
+                        try {
+                            wm.removeView(head.view);
+                        } catch (IllegalArgumentException e) {
+                            // The chat head was already removed.
+                        }
+                    }
+                    wm.addView(head.view, head.params);
+                }
+            }
+        }
+        bubbling = false;
+    }
+
+    private ChatHead addChatHead(String rawId, int unread) {
+        String id = CallUtil.safeId(rawId);
+        if (id.length() == 0 || wm == null) {
+            return null;
+        }
+        ChatHead existing = findHead(id);
+        if (existing != null) {
+            if (unread > 0) {
+                existing.unread += unread;
+                fillHead(existing);
+            }
+            return existing;
+        }
+        final ChatHead head = new ChatHead();
+        head.peerId = id;
+        head.unread = Math.max(0, unread);
+        final int size = dp(64);
+        head.view = new FrameLayout(this);
+        fillHead(head);
         DisplayMetrics metrics = getResources().getDisplayMetrics();
         final int screenWidth = metrics.widthPixels;
         final int screenHeight = metrics.heightPixels;
         int type = Build.VERSION.SDK_INT >= 26
                 ? WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
                 : WindowManager.LayoutParams.TYPE_PHONE;
-        bubbleParams = new WindowManager.LayoutParams(size, size, type,
+        head.params = new WindowManager.LayoutParams(size, size, type,
                 WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE, PixelFormat.TRANSLUCENT);
-        bubbleParams.gravity = Gravity.TOP | Gravity.START;
-        bubbleParams.x = Math.max(0, screenWidth - size - dp(8));
-        bubbleParams.y = (int) (screenHeight * 0.55d);
-        bubbleView.setOnTouchListener(new View.OnTouchListener() {
+        head.params.gravity = Gravity.TOP | Gravity.START;
+        int index = heads.size();
+        head.params.x = Math.max(0, screenWidth - size - dp(8));
+        head.params.y = Math.max(dp(60), Math.min(screenHeight - size - dp(20),
+                (int) (screenHeight * 0.45d) + index * dp(74)));
+        head.view.setOnTouchListener(new View.OnTouchListener() {
             float downX;
             float downY;
             int baseX;
@@ -3353,14 +3427,14 @@ public class CallActivity extends Activity implements CallSession.Listener {
 
             @Override
             public boolean onTouch(View view, MotionEvent event) {
-                if (bubbleView == null || bubbleParams == null || wm == null) {
+                if (head.view == null || head.params == null || wm == null) {
                     return false;
                 }
                 if (event.getActionMasked() == MotionEvent.ACTION_DOWN) {
                     downX = event.getRawX();
                     downY = event.getRawY();
-                    baseX = bubbleParams.x;
-                    baseY = bubbleParams.y;
+                    baseX = head.params.x;
+                    baseY = head.params.y;
                     downAt = System.currentTimeMillis();
                     moved = false;
                     return true;
@@ -3372,97 +3446,123 @@ public class CallActivity extends Activity implements CallSession.Listener {
                         moved = true;
                     }
                     if (moved) {
-                        bubbleParams.x = Math.max(0, Math.min(screenWidth - size, baseX + dx));
-                        bubbleParams.y = Math.max(0, Math.min(screenHeight - size, baseY + dy));
-                        wm.updateViewLayout(bubbleView, bubbleParams);
+                        head.params.x = Math.max(0, Math.min(screenWidth - size, baseX + dx));
+                        head.params.y = Math.max(0, Math.min(screenHeight - size, baseY + dy));
+                        wm.updateViewLayout(head.view, head.params);
                     }
                     return true;
                 }
                 if (event.getActionMasked() == MotionEvent.ACTION_UP) {
                     if (moved) {
-                        if (bubbleParams.y > screenHeight - dp(110)) {
-                            front();
-                            dock();
+                        if (head.params.y > screenHeight - dp(180)) {
+                            removeHead(head);
                             return true;
                         }
-                        bubbleParams.x = bubbleParams.x + size / 2 < screenWidth / 2
+                        head.params.x = head.params.x + size / 2 < screenWidth / 2
                                 ? 0 : Math.max(0, screenWidth - size);
-                        wm.updateViewLayout(bubbleView, bubbleParams);
-                    } else if (System.currentTimeMillis() - downAt >= 500L) {
+                        wm.updateViewLayout(head.view, head.params);
+                        return true;
+                    }
+                    if (System.currentTimeMillis() - downAt >= 500L) {
                         front();
                         dock();
                     } else {
-                        expandBubble();
+                        openChatHead(head);
                     }
                     return true;
                 }
                 return false;
             }
         });
-        wm.addView(bubbleView, bubbleParams);
-        say("Chat head is on. Tap it to open the chat, drag it to the sides, hold or drop it low to dock.");
+        wm.addView(head.view, head.params);
+        heads.add(head);
+        return head;
     }
 
-    /** Draws the peer photo and unread badge inside the chat-head bubble. */
-    private void fillBubble() {
-        if (bubbleView == null) {
+    private void openChatHead(ChatHead head) {
+        if (head == null) {
             return;
         }
-        bubbleView.removeAllViews();
-        String id = bubblePeer;
-        String name = session.displayName(id);
-        bubbleView.setContentDescription("Chat head " + name
-                + (bubbleUnread > 0 ? ", " + bubbleUnread + " new message" : ""));
-        bubbleView.setBackground(Ui.circle(Ui.ACCENT, 32f));
-        View photo = face(session.storedPhoto(id), name, 58);
-        bubbleView.addView(photo, new FrameLayout.LayoutParams(dp(58), dp(58), Gravity.CENTER));
-        bubbleBadge = text(bubbleUnread > 99 ? "99+" : String.valueOf(bubbleUnread),
+        hideKeyboard();
+        shownId = head.peerId;
+        profileOpen = false;
+        render();
+        head.unread = 0;
+        fillHead(head);
+        CallNotify.cancelMessage(this, head.peerId);
+        showOverlay();
+    }
+
+    private void removeHead(ChatHead head) {
+        if (head == null) {
+            return;
+        }
+        if (head.view != null && head.view.getParent() != null && wm != null) {
+            try {
+                wm.removeView(head.view);
+            } catch (IllegalArgumentException e) {
+                // The chat head was already removed.
+            }
+        }
+        head.view = null;
+        heads.remove(head);
+        if (heads.isEmpty()) {
+            teardownOverlay();
+        }
+    }
+
+    /** Draws the sender photo and unread badge inside one chat-head bubble. */
+    private void fillHead(ChatHead head) {
+        if (head == null || head.view == null) {
+            return;
+        }
+        head.view.removeAllViews();
+        String name = session.displayName(head.peerId);
+        head.view.setContentDescription("Chat head " + name
+                + (head.unread > 0 ? ", " + head.unread + " new message" : ""));
+        head.view.setBackground(Ui.circle(Ui.ACCENT, 32f));
+        View photo = face(session.storedPhoto(head.peerId), name, 58);
+        head.view.addView(photo, new FrameLayout.LayoutParams(dp(58), dp(58), Gravity.CENTER));
+        head.badge = text(head.unread > 99 ? "99+" : String.valueOf(head.unread),
                 10f, 0xFFFFFFFF, true);
-        bubbleBadge.setGravity(Gravity.CENTER);
-        bubbleBadge.setSingleLine(true);
-        bubbleBadge.setBackground(Ui.circle(Ui.RED, 11f));
-        bubbleBadge.setPadding(dp(2), 0, dp(2), 0);
-        bubbleBadge.setVisibility(bubbleUnread > 0 ? View.VISIBLE : View.GONE);
-        bubbleView.addView(bubbleBadge, new FrameLayout.LayoutParams(
+        head.badge.setGravity(Gravity.CENTER);
+        head.badge.setSingleLine(true);
+        head.badge.setBackground(Ui.circle(Ui.RED, 11f));
+        head.badge.setPadding(dp(2), 0, dp(2), 0);
+        head.badge.setVisibility(head.unread > 0 ? View.VISIBLE : View.GONE);
+        head.view.addView(head.badge, new FrameLayout.LayoutParams(
                 dp(24), dp(24), Gravity.TOP | Gravity.END));
     }
 
-    /** Opens the floating window again from the chat-head bubble. */
-    private void expandBubble() {
-        if (!bubbling) {
+    /** Shrinks the conversation window into one chat head for the open chat. */
+    private void bubbleUp() {
+        if (!floating || overlayBox == null || wm == null) {
             return;
         }
-        bubbling = false;
-        if (bubbleView != null) {
-            if (bubbleView.getParent() != null && wm != null) {
-                try {
-                    wm.removeView(bubbleView);
-                } catch (IllegalArgumentException e) {
-                    // The chat head was already removed.
-                }
-            }
-            bubbleView = null;
+        hideKeyboard();
+        String peer = headPeer();
+        if (peer.length() == 0) {
+            say("Open a chat first, then tap Float to make a chat head.");
+            return;
         }
-        bubbleParams = null;
-        bubbleBadge = null;
-        bubbleUnread = 0;
-        String openId = bubblePeer;
-        bubblePeer = "";
-        if (openId.length() > 0 && !openId.equals(shownId)) {
-            shownId = openId;
+        if (!peer.equals(shownId)) {
+            shownId = peer;
             profileOpen = false;
-            if (alive()) {
-                render();
-            }
+            render();
         }
-        CallNotify.cancelMessage(this, shownId);
-        if (overlayBox != null && overlayParams != null && wm != null) {
-            DisplayMetrics metrics = getResources().getDisplayMetrics();
-            overlayParams.x = Math.max(0, Math.min(metrics.widthPixels - dp(40), overlayParams.x));
-            overlayParams.y = Math.max(0, Math.min(metrics.heightPixels - dp(40), overlayParams.y));
-            wm.addView(overlayBox, overlayParams);
-        } else {
-            dock();
+        hideOverlayForHeads();
+        addChatHead(peer, 0);
+        say("Chat head is on. Tap it to open the chat, drag it to a side, hold or drop it low to dock.");
+    }
+
+    /** Opens the active chat head in the floating conversation window. */
+    private void expandBubble() {
+        ChatHead head = findHead(headPeer());
+        if (head == null && !heads.isEmpty()) {
+            head = heads.get(0);
+        }
+        if (head != null) {
+            openChatHead(head);
         }
     }
 
@@ -3480,24 +3580,21 @@ public class CallActivity extends Activity implements CallSession.Listener {
         teardownOverlay();
     }
 
-    /** Removes the floating window or chat head and returns the page to this Activity. */
+    /** Removes the floating window and all chat heads, and returns the page to this Activity. */
     private void teardownOverlay() {
         floating = false;
         bubbling = false;
-        if (bubbleView != null) {
-            if (bubbleView.getParent() != null && wm != null) {
+        for (ChatHead head : new ArrayList<ChatHead>(heads)) {
+            if (head.view != null && head.view.getParent() != null && wm != null) {
                 try {
-                    wm.removeView(bubbleView);
+                    wm.removeView(head.view);
                 } catch (IllegalArgumentException e) {
                     // The chat head was already removed.
                 }
             }
-            bubbleView = null;
+            head.view = null;
         }
-        bubbleParams = null;
-        bubbleBadge = null;
-        bubblePeer = "";
-        bubbleUnread = 0;
+        heads.clear();
         if (overlayBox != null) {
             overlayBox.removeView(content);
             if (overlayBox.getParent() != null && wm != null) {
