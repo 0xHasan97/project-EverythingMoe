@@ -106,7 +106,7 @@ Still not checked on the phone:
 - Bump `versionName` and `versionCode` in `AndroidManifest.xml`; the tag must be `v<versionName>`.
 - Build lite + full, `check.ps1` passes, `run-tests.ps1` passes, phone test on RMX5003, phone
   left on launcher.
-- Commit, tag `vX.YZ`, push. Add `EverythingMoe/release-notes/vX.YZ.md` with Added, Fixed,
+- Commit, tag `vX.YZ`, push. Add `release-notes/vX.YZ.md` with Added, Fixed,
   Removed and Unchanged sections before the tag. CI publishes the release assets and uses
   that file as the release body. Check the assets and their digests.
 - Do not add `Ui.label(…, "literal")` with a literal; use `strings.xml` + `values-bn/strings.xml`.

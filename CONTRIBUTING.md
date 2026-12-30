@@ -1,22 +1,22 @@
-# Contributing to project-apps
+# Contributing to project-EverythingMoe
 
 Thanks for taking the time to help. This repository holds **EverythingMoe**, an Android
 browser for the [everythingmoe.com](https://everythingmoe.com/) directory. It is one app,
 written in plain Java with no Gradle, no AndroidX and no third-party libraries, so a change
-is usually a small file in `EverythingMoe/src/com/everythingmoe/app/` and a rebuild.
+is usually a small file in `src/com/everythingmoe/app/` and a rebuild.
 
 ## What lives where
 
 | Path | What it is |
 | --- | --- |
-| `EverythingMoe/build.ps1` | The whole build: `aapt2`, `javac`, `d8`, `zipalign`, `apksigner`. |
-| `EverythingMoe/AndroidManifest.xml` | Version, permissions and the list of activities. A new activity needs a line here. |
-| `EverythingMoe/src/com/everythingmoe/app/` | Every screen and every helper, one class per file. |
-| `EverythingMoe/assets/sites.json` | The catalogue: sections, their sites, tags, ranks and icons. |
-| `EverythingMoe/assets/ads.txt`, `trackers.txt`, `cosmetic.css` | The block lists and the element rules. |
-| `EverythingMoe/assets/userscript-*.js` | The userscripts that ship with the app. |
-| `EverythingMoe/res/` | Launcher icons, dialog themes and the few drawables. |
-| `.github/workflows/build.yml` | CI: builds the APK on every push and keeps it as a run artifact; releases are uploaded by hand. |
+| `build.ps1` | The whole build: `aapt2`, `javac`, `d8`, `zipalign`, `apksigner`. |
+| `AndroidManifest.xml` | Version, permissions and the list of activities. A new activity needs a line here. |
+| `src/com/everythingmoe/app/` | Every screen and every helper, one class per file. |
+| `assets/sites.json` | The catalogue: sections, their sites, tags, ranks and icons. |
+| `assets/ads.txt`, `trackers.txt`, `cosmetic.css` | The block lists and the element rules. |
+| `assets/userscript-*.js` | The userscripts that ship with the app. |
+| `res/` | Launcher icons, dialog themes and the few drawables. |
+| `.github/workflows/build.yml` | Release CI: builds and signs both APKs on every `v*` tag and publishes them with the content packs. |
 
 ## Build it
 
@@ -24,19 +24,20 @@ You need a JDK 17 and an Android SDK with `platforms/android-36` and
 `build-tools/36.0.0`. On Windows:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File EverythingMoe/build.ps1
+powershell -ExecutionPolicy Bypass -File build.ps1
 ```
 
-That writes `EverythingMoe/EverythingMoe.apk`, with the version read from the manifest so
+That writes `EverythingMoe.apk`, with the version read from the manifest so
 the file can never drift from it. The same script runs on `windows-latest` in CI; a tag
 starting with `v` builds the APK and attaches it to that release.
 
 ## Add or fix a site
 
-The catalogue is `EverythingMoe/assets/sites.json`. Each section has an `id`, a `title`, a
+The catalogue is `assets/sites.json`. Each section has an `id`, a `title`, a
 `short` name, an `nsfw` flag and its `sites`; each site has `name`, `url`, `slug`, `icon`,
 `tags` and `rank`. Keep the existing section ids - screens, history and favourites refer to
-them - and keep one listing per address. A site that moves gets its `url` corrected in place
+them - and keep one listing per address. The order of the sections in that file is the default order of
+Home, so keep them in the order the app ships with. A site that moves gets its `url` corrected in place
 rather than a second entry. NSFW sites belong only in sections marked `nsfw`, because the
 `18+` switch hides those sections and nothing else.
 
@@ -79,8 +80,8 @@ request is worth more than a description.
 
 ## Releases
 
-Releases are cut by the maintainer: the manifest is bumped, the app README and the root
-README are updated, the commit is tagged `vX.YZ`, and CI attaches the APK to the release.
+Releases are cut by the maintainer: the manifest is bumped, the README is updated, the commit
+is tagged `vX.YZ`, and CI attaches the APKs to the release.
 A pull request does not need a version bump; say what changed and leave the number alone.
 
 ## Security

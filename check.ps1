@@ -1,7 +1,7 @@
 # Fast project checks that do not need an Android device. Runs in CI before the build.
 #
 # Usage:
-#   ./EverythingMoe/check.ps1
+#   ./check.ps1
 
 param(
     [string]$ProjectDir = $PSScriptRoot
@@ -9,7 +9,7 @@ param(
 
 $ErrorActionPreference = "Stop"
 $root = (Resolve-Path $ProjectDir).Path
-$repo = Split-Path $root -Parent
+$repo = $root
 $app = Join-Path $root "src/com/everythingmoe/app"
 $failed = 0
 
@@ -138,7 +138,7 @@ try {
 
 # 8. The signing keystore is not tracked by git.
 if (Test-Path (Join-Path $repo ".git")) {
-    $tracked = & git -C $repo ls-files "EverythingMoe/keystore/*.jks" 2>$null
+    $tracked = & git -C $repo ls-files "keystore/*.jks" 2>$null
     Assert-True ([string]::IsNullOrWhiteSpace(($tracked -join ""))) "no keystore is committed"
 }
 
@@ -535,18 +535,18 @@ if (Test-Path $testMainPath) {
 }
 Assert-True (Test-Path (Join-Path $app "RequireDigest.java")) "RequireDigest.java exists"
 Assert-True ((Get-Content (Join-Path $app "Userscripts.java") -Raw) -match 'RequireDigest\.verify\(address, code\)') "Userscripts uses RequireDigest"
-$checkLibsWf = Join-Path (Split-Path $root -Parent) ".github/workflows/check-libs.yml"
+$checkLibsWf = Join-Path $root ".github/workflows/check-libs.yml"
 Assert-True (Test-Path $checkLibsWf) "check-libs.yml workflow exists"
 if (Test-Path $checkLibsWf) {
     $wfText = Get-Content $checkLibsWf -Raw
     Assert-True ($wfText -match 'schedule:' -and $wfText -match 'workflow_dispatch:' -and $wfText -match 'check-libs\.ps1' -and $wfText -match 'check-advisories\.ps1') "check-libs.yml is weekly and runs hash and advisory checks"
 }
-$smokeWf = Join-Path (Split-Path $root -Parent) ".github/workflows/smoke.yml"
+$smokeWf = Join-Path $root ".github/workflows/smoke.yml"
 if (Test-Path $smokeWf) {
     $smokeText = Get-Content $smokeWf -Raw
     Assert-True ($smokeText -match 'run-tests\.ps1' -and $smokeText -match 'check-advisories\.ps1') "smoke.yml runs the tests and advisory check"
 }
-$releaseWf = Join-Path (Split-Path $root -Parent) ".github/workflows/build.yml"
+$releaseWf = Join-Path $root ".github/workflows/build.yml"
 if (Test-Path $releaseWf) {
     $releaseText = Get-Content $releaseWf -Raw
     Assert-True ($releaseText -notmatch '-SplitAbi' -and $releaseText -notmatch '-AppBundle' -and $releaseText -notmatch 'EverythingMoe-abi' -and $releaseText -notmatch 'EverythingMoeLite-abi' -and $releaseText -notmatch '\.aab' -and $releaseText -match 'EverythingMoe\.apk' -and $releaseText -match 'EverythingMoeLite\.apk' -and $releaseText -match 'release-notes/\$tag\.md' -and $releaseText -match '--notes-file' -and $releaseText -match 'Added' -and $releaseText -match 'Removed') "release workflow publishes two universal APKs, content packs and curated notes"
@@ -584,7 +584,7 @@ Assert-True ((Get-Content (Join-Path $app "AudioFx.java") -Raw) -match 'AudioRou
 $menusText = Get-Content (Join-Path $app "VideoMenus.java") -Raw
 $subsText2 = Get-Content (Join-Path $app "VideoSubtitles.java") -Raw
 Assert-True ($menusText -match 'void positionMenu\(' -and $menusText -match 'Move up' -and $menusText -match 'Move down' -and $subsText2 -match 'lift:' -and $subsText2 -match 'setTranslationY\(-Ui\.dp\(host, host\.subtitleLift') "subtitles can be moved up and down and the position is saved"
-$buildYmlText = Get-Content (Join-Path (Split-Path $root -Parent) ".github/workflows/build.yml") -Raw
+$buildYmlText = Get-Content (Join-Path $root ".github/workflows/build.yml") -Raw
 Assert-True ($buildYmlText -notmatch 'mapping-full\.txt' -and $buildYmlText -notmatch 'mapping-lite\.txt' -and $buildYmlText -match 'lists\.zip' -and $buildYmlText -match 'lists-manifest\.json') "release drops mapping files and keeps the block list pack"
 
 

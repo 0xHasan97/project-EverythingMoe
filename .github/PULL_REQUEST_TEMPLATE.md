@@ -12,10 +12,10 @@
 ## Checklist
 
 - [ ] The change is focused; unrelated edits are in another pull request.
-- [ ] It builds with `EverythingMoe/build.ps1` and the CI job passes.
+- [ ] It builds with `build.ps1` and the CI job passes.
 - [ ] A new or changed activity is in `AndroidManifest.xml`.
 - [ ] No new dependency, no generated file, no APK and no `logos.zip` in the diff.
-- [ ] The app README and the root README say the same thing as the code when a feature changed.
+- [ ] The README says the same thing as the code when a feature changed.
 - [ ] Nothing secret, private or device-specific is in the diff, the screenshots or this text.
 
 <!-- Fixes #123 -->

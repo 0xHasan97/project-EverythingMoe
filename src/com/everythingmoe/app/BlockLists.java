@@ -13,13 +13,13 @@ import java.io.File;
 final class BlockLists {
 
     static final String MANIFEST_URL =
-            "https://github.com/0xHasan97/project-apps/releases/latest/download/lists-manifest.json";
+            "https://github.com/0xHasan97/project-EverythingMoe/releases/latest/download/lists-manifest.json";
     /** Version of the lists that ship inside the APK. */
     static final int BUNDLED_VERSION = 1;
 
     static final PackInstaller.Pack PACK = new PackInstaller.Pack(
             "lists", "lists", MANIFEST_URL,
-            "https://github.com/0xHasan97/project-apps/releases/",
+            "https://github.com/0xHasan97/project-EverythingMoe/releases/",
             1024L, 64L * 1024L * 1024L, 32L * 1024L * 1024L, null,
             new String[]{"ads.txt", "trackers.txt"}, new String[0],
             "The block lists need a newer version of EverythingMoe.");

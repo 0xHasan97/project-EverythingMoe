@@ -39,7 +39,7 @@
     return (bytes / (1024 * 1024)).toFixed(bytes >= 100 * 1024 * 1024 ? 0 : 0) + " MB";
   }
   if (window.fetch) {
-    fetch("https://api.github.com/repos/0xHasan97/project-apps/releases/latest")
+    fetch("https://api.github.com/repos/0xHasan97/project-EverythingMoe/releases/latest")
       .then(function (r) { return r.ok ? r.json() : null; })
       .then(function (rel) {
         if (!rel || !rel.tag_name) return;

@@ -112,7 +112,7 @@ final class Icons {
      * request at line speed beats a thousand handshakes to a thousand different hosts.
      */
     private static final String PACK_URL =
-            "https://github.com/0xHasan97/project-apps/releases/latest/download/logos.zip";
+            "https://github.com/0xHasan97/project-EverythingMoe/releases/latest/download/logos.zip";
     private static final int PACK_MAX = 64 * 1024 * 1024;
     private static final int PACK_TIMEOUT = 120000;
     /**
@@ -129,7 +129,7 @@ final class Icons {
      * one. Kept apart from the site marks so the logo pack can stay a logo pack.
      */
     private static final String ACCOUNTS_URL =
-            "https://github.com/0xHasan97/project-apps/releases/latest/download/accounts.zip";
+            "https://github.com/0xHasan97/project-EverythingMoe/releases/latest/download/accounts.zip";
     private static final int ACCOUNTS_MAX = 256 * 1024 * 1024;
     private static final int ACCOUNTS_TIMEOUT = 240000;
     private static final int ACCOUNTS_REV = 4;

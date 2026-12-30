@@ -17,7 +17,8 @@ import java.util.Set;
 final class HomeOrder {
 
     private static final String PREFS = "home_order";
-    private static final String KEY = "sections";
+    // v1.208 changed the default category order, so an order saved before it is dropped once.
+    private static final String KEY = "sections_v2";
 
     private HomeOrder() {
     }

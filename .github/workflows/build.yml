@@ -3,7 +3,7 @@ name: release
 # On every version tag (v1.157, v1.158, ...) build both signed universal APKs with
 # the real release key and publish them on the GitHub release together with the
 # content packs (logos.zip, accounts.zip, toolbox-web.zip, lists.zip and their
-# manifests). Release notes come from EverythingMoe/release-notes/<tag>.md and use
+# manifests). Release notes come from release-notes/<tag>.md and use
 # the Added / Fixed / Removed / Unchanged headings.
 #
 # Repository secrets needed:
@@ -39,17 +39,17 @@ jobs:
         shell: pwsh
         run: |
           $tag = "${{ github.ref_name }}"
-          [xml]$manifest = Get-Content "EverythingMoe/AndroidManifest.xml" -Raw
+          [xml]$manifest = Get-Content "AndroidManifest.xml" -Raw
           $version = $manifest.manifest.GetAttribute("versionName", "http://schemas.android.com/apk/res/android")
           if ($tag -ne "v$version") {
-            throw "Tag $tag does not match versionName $version in EverythingMoe/AndroidManifest.xml"
+            throw "Tag $tag does not match versionName $version in AndroidManifest.xml"
           }
 
       - name: Check release notes
         shell: pwsh
         run: |
           $tag = "${{ github.ref_name }}"
-          $notes = "EverythingMoe/release-notes/$tag.md"
+          $notes = "release-notes/$tag.md"
           if (-not (Test-Path $notes)) { throw "Missing release notes file $notes" }
           $text = Get-Content $notes -Raw
           if ($text -notmatch '\*\*Added\*\*' -and $text -notmatch '\*\*Fixed\*\*' -and $text -notmatch '\*\*Removed\*\*' -and $text -notmatch '\*\*Unchanged\*\*') {
@@ -58,12 +58,12 @@ jobs:
 
       - name: Fetch pinned libraries
         shell: pwsh
-        run: ./EverythingMoe/fetch-libs.ps1
+        run: ./fetch-libs.ps1
 
       - name: Fetch FFmpegKit AAR for the full build
         shell: pwsh
         run: |
-          $dir = "EverythingMoe/ffmpeg-android"
+          $dir = "ffmpeg-android"
           New-Item -ItemType Directory -Force -Path $dir | Out-Null
           $out = Join-Path $dir "ffmpeg-kit-full-8.1.7.aar"
           $expected = "c3cbc81d498175fd2aa69ee2dfe7dafbf519052a96283c2568fe5b3b16618456"
@@ -91,11 +91,11 @@ jobs:
 
       - name: Build EverythingMoe.apk (full)
         shell: pwsh
-        run: ./EverythingMoe/build.ps1 -AppFlavor full -OutputApk "$PWD/EverythingMoe.apk"
+        run: ./build.ps1 -AppFlavor full -OutputApk "$PWD/EverythingMoe.apk"
 
       - name: Build EverythingMoeLite.apk (lite)
         shell: pwsh
-        run: ./EverythingMoe/build.ps1 -AppFlavor lite -OutputApk "$PWD/EverythingMoeLite.apk"
+        run: ./build.ps1 -AppFlavor lite -OutputApk "$PWD/EverythingMoeLite.apk"
 
       - name: Verify release signatures
         shell: pwsh
@@ -169,7 +169,7 @@ jobs:
           $zip = [IO.Compression.ZipFile]::Open($zipPath, "Create")
           try {
             foreach ($name in $files) {
-              $source = Join-Path $PWD "EverythingMoe/assets/$name"
+              $source = Join-Path $PWD "assets/$name"
               if (-not (Test-Path $source)) { throw "Missing list asset $name" }
               $unpacked += (Get-Item $source).Length
               [IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, $source, $name) | Out-Null
@@ -195,7 +195,7 @@ jobs:
           $tag = "${{ github.ref_name }}"
           $repo = $env:GITHUB_REPOSITORY
           $version = $tag.TrimStart("v")
-          $notes = "EverythingMoe/release-notes/$tag.md"
+          $notes = "release-notes/$tag.md"
           $exists = $true
           gh release view $tag --repo $repo *> $null
           if ($LASTEXITCODE -ne 0) { $exists = $false }

@@ -427,11 +427,11 @@ public class SettingsActivity extends Activity {
                         + " categories"));
 
         row(card, linkRow("Source code and releases",
-                "github.com/0xHasan97/project-apps",
+                "github.com/0xHasan97/project-EverythingMoe",
                 new View.OnClickListener() {
                     @Override
                     public void onClick(View v) {
-                        openUrl("https://github.com/0xHasan97/project-apps");
+                        openUrl("https://github.com/0xHasan97/project-EverythingMoe");
                     }
                 }));
         row(card, linkRow("Share last crash report",

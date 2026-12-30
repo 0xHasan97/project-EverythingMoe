@@ -1,5 +1,5 @@
 # Writes a pack manifest for a zip and, with -Upload, puts the zip and the manifest on a GitHub release.
-#   ./publish-pack.ps1 -Zip packs/lists.zip -Version 378 -Url https://github.com/0xHasan97/project-apps/releases/download/packs-1/lists.zip
+#   ./publish-pack.ps1 -Zip packs/lists.zip -Version 378 -Url https://github.com/0xHasan97/project-EverythingMoe/releases/download/packs-1/lists.zip
 #   ./publish-pack.ps1 -Zip packs/lists.zip -Version 378 -Url ... -Upload
 # A toolbox zip must hold index.html and assets/; a list pack must hold ads.txt, trackers.txt and cosmetic.css.
 param(
@@ -7,7 +7,7 @@ param(
     [Parameter(Mandatory = $true)][int]$Version,
     [Parameter(Mandatory = $true)][string]$Url,
     [string]$Manifest = "",
-    [string]$Repo = "0xHasan97/project-apps",
+    [string]$Repo = "0xHasan97/project-EverythingMoe",
     [switch]$Upload
 )
 

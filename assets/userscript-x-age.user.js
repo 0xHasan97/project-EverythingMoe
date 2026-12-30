@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         X age verification bypass
-// @namespace    https://github.com/0xHasan97/project-apps
+// @namespace    https://github.com/0xHasan97/project-EverythingMoe
 // @version      1.1
 // @description  Removes X/Twitter AgeVerificationPrompt responses and turns off the age assurance feature switches.
 // @author       EverythingMoe

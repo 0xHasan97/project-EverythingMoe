@@ -2,7 +2,7 @@
 # and PowerShell 7: every external command gets one splat array, never a comma list.
 #
 # Usage:
-#   ./EverythingMoe/run-tests.ps1
+#   ./run-tests.ps1
 
 param(
     [string]$ProjectDir = $PSScriptRoot

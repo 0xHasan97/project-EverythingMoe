@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         App prompt hider
-// @namespace    https://github.com/0xHasan97/project-apps
+// @namespace    https://github.com/0xHasan97/project-EverythingMoe
 // @version      2.4
 // @description  Hides the TikTok and Threads app-install sheets so the website stays usable.
 // @author       EverythingMoe

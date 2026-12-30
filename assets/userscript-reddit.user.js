@@ -11,8 +11,8 @@
 // @grant        GM_addStyle
 // @grant        GM_cookie
 // @run-at       document-start
-// @downloadURL  https://raw.githubusercontent.com/0xHasan97/project-apps/main/EverythingMoe/assets/userscript-reddit.user.js
-// @updateURL    https://raw.githubusercontent.com/0xHasan97/project-apps/main/EverythingMoe/assets/userscript-reddit.user.js
+// @downloadURL  https://raw.githubusercontent.com/0xHasan97/project-EverythingMoe/main/assets/userscript-reddit.user.js
+// @updateURL    https://raw.githubusercontent.com/0xHasan97/project-EverythingMoe/main/assets/userscript-reddit.user.js
 // ==/UserScript==
 
 // Patched build maintained by EverythingMoe. Upstream by SoCuul, MIT licensed:

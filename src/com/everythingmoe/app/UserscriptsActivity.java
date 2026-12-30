@@ -63,8 +63,8 @@ public class UserscriptsActivity extends Activity {
                     "Remove Reddit Login Requirement",
                     "Read posts without the mature-content wall \u00b7 patched build",
                     "Removes the mature-content sheet that blocks NSFW Reddit posts for logged-out readers. This installs EverythingMoe's patched build of SoCuul's MIT-licensed script, because the upstream 1.0.13 release only clears the older modal and misses Reddit's current bottom sheet. It does not sign in for you; it only removes the prompt.",
-                    "https://raw.githubusercontent.com/0xHasan97/project-apps/main/EverythingMoe/assets/userscript-reddit.user.js",
-                    "https://github.com/0xHasan97/project-apps/blob/main/EverythingMoe/assets/userscript-reddit.user.js",
+                    "https://raw.githubusercontent.com/0xHasan97/project-EverythingMoe/main/assets/userscript-reddit.user.js",
+                    "https://github.com/0xHasan97/project-EverythingMoe/blob/main/assets/userscript-reddit.user.js",
                     "Patched source", true),
             new Suggestion(
                     "Pixeldrain Tweaks",

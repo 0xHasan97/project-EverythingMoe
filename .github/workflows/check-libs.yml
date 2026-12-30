@@ -15,12 +15,12 @@ jobs:
 
       - name: Fetch pinned libraries
         shell: pwsh
-        run: ./EverythingMoe/fetch-libs.ps1
+        run: ./fetch-libs.ps1
 
       - name: Check library hashes
         shell: pwsh
-        run: ./EverythingMoe/check-libs.ps1
+        run: ./check-libs.ps1
 
       - name: Check dependency advisories
         shell: pwsh
-        run: ./EverythingMoe/check-advisories.ps1
+        run: ./check-advisories.ps1

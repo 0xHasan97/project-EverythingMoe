@@ -71,25 +71,25 @@ final class BuiltinScripts {
                     "2328f757477f37d2ba98a78c146d6a6ba828caf2ab99e42b0b7d8a74f1ddeba1"),
             new Builtin("x-age",
                     "userscript-x-age.user.js",
-                    "https://raw.githubusercontent.com/0xHasan97/project-apps/main/EverythingMoe/assets/userscript-x-age.user.js",
-                    "https://github.com/0xHasan97/project-apps/blob/main/EverythingMoe/assets/userscript-x-age.user.js",
+                    "https://raw.githubusercontent.com/0xHasan97/project-EverythingMoe/main/assets/userscript-x-age.user.js",
+                    "https://github.com/0xHasan97/project-EverythingMoe/blob/main/assets/userscript-x-age.user.js",
                     "X age verification bypass",
-                    "4dbd87f67884b585bd7d82b0cca1dff680c611e4daa4f1eb1f3e734aecb03406"),
+                    "3315de659735c9ecf811a7383f6efe617917ce9c8ad123e22b35f2ff504dbcf6"),
             new Builtin("app-prompts",
                     "userscript-app-prompts.user.js",
-                    "https://raw.githubusercontent.com/0xHasan97/project-apps/main/EverythingMoe/assets/userscript-app-prompts.user.js",
-                    "https://github.com/0xHasan97/project-apps/blob/main/EverythingMoe/assets/userscript-app-prompts.user.js",
+                    "https://raw.githubusercontent.com/0xHasan97/project-EverythingMoe/main/assets/userscript-app-prompts.user.js",
+                    "https://github.com/0xHasan97/project-EverythingMoe/blob/main/assets/userscript-app-prompts.user.js",
                     "App prompt hider",
-                    "9ef88a6a2626a54f936262ee80d9707223b32092a6e28c004e57b70e77f58817"),
+                    "36e152eccb3ff58ef010c3a62844e709718cdfd8fdd231de39fee74b81c355dc"),
     };
 
     private static final String REDDIT_LEGACY_SOURCE =
             "https://update.greasyfork.org/scripts/463802/Remove%20Reddit%20Login%20Requirement.user.js";
     private static final String REDDIT_PATCHED_SOURCE =
-            "https://raw.githubusercontent.com/0xHasan97/project-apps/main/EverythingMoe/assets/userscript-reddit.user.js";
+            "https://raw.githubusercontent.com/0xHasan97/project-EverythingMoe/main/assets/userscript-reddit.user.js";
     private static final String REDDIT_ASSET = "userscript-reddit.user.js";
     private static final String REDDIT_SHA256 =
-            "bf1303d1b1ebb7a355b8a914e73a094e18e999a0641fb7ab631c32f557e610e5";
+            "44142395aa40d76ae04f52ff9f758ba48e1efecec7f4609cb9f73d3a3b40b033";
 
     private BuiltinScripts() {
     }

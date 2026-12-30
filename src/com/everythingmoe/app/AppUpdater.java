@@ -33,7 +33,7 @@ import java.net.URL;
 final class AppUpdater {
 
     private static final String API_LATEST =
-            "https://api.github.com/repos/0xHasan97/project-apps/releases/latest";
+            "https://api.github.com/repos/0xHasan97/project-EverythingMoe/releases/latest";
     private static final long CHECK_EVERY = 12L * 60 * 60 * 1000;
     static final String ACTION_INSTALL_RESULT = "com.everythingmoe.app.INSTALL_RESULT";
 
@@ -447,8 +447,8 @@ final class AppUpdater {
         String raw = version == null ? "" : version.trim().replaceFirst("^[vV]", "");
         String tag = raw.replaceAll("[^0-9.]", "");
         String url = tag.length() == 0
-                ? "https://github.com/0xHasan97/project-apps/releases/latest"
-                : "https://github.com/0xHasan97/project-apps/releases/tag/v" + tag;
+                ? "https://github.com/0xHasan97/project-EverythingMoe/releases/latest"
+                : "https://github.com/0xHasan97/project-EverythingMoe/releases/tag/v" + tag;
         try {
             activity.startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
         } catch (Exception ignored) {

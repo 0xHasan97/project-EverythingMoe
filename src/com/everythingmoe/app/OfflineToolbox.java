@@ -13,10 +13,10 @@ import java.io.File;
 final class OfflineToolbox {
 
     static final String MANIFEST_URL =
-            "https://github.com/0xHasan97/project-apps/releases/latest/download/toolbox-manifest.json";
+            "https://github.com/0xHasan97/project-EverythingMoe/releases/latest/download/toolbox-manifest.json";
     /** Fallback pins for pack version 1 if the manifest cannot be read; v1.162 is immutable. */
     static final String DOWNLOAD_URL =
-            "https://github.com/0xHasan97/project-apps/releases/download/v1.162/toolbox-web.zip";
+            "https://github.com/0xHasan97/project-EverythingMoe/releases/download/v1.162/toolbox-web.zip";
     static final String VERSION = "1";
     static final long ZIP_BYTES = 65355285L;
     static final String ZIP_SHA256 =
@@ -25,7 +25,7 @@ final class OfflineToolbox {
 
     static final PackInstaller.Pack PACK = new PackInstaller.Pack(
             "toolbox", "toolbox", MANIFEST_URL,
-            "https://github.com/0xHasan97/project-apps/releases/",
+            "https://github.com/0xHasan97/project-EverythingMoe/releases/",
             1024L * 1024L, 256L * 1024L * 1024L, 200L * 1024L * 1024L,
             new PackInstaller.Manifest(1, ZIP_BYTES, ZIP_SHA256, DOWNLOAD_URL, -1, -1),
             new String[]{"index.html"}, new String[]{"assets"},

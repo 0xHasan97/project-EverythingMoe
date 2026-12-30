@@ -2,7 +2,7 @@
 
 ## Supported versions
 
-Only the newest [release](https://github.com/0xHasan97/project-apps/releases/latest) is
+Only the newest [release](https://github.com/0xHasan97/project-EverythingMoe/releases/latest) is
 supported. Each release ships the source it was built from, so a fix always arrives as a new
 version with a new APK and, when logos change, a new `logos.zip`.
 
