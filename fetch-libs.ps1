@@ -118,6 +118,21 @@ foreach ($file in $maven) {
         -UseBasicParsing -TimeoutSec 300
     Assert-Hash $target $expected
 }
+# ZXing core reads QR codes from camera frames and images (Apache 2.0). It is published
+# on Maven Central as com.google.zxing:core:3.5.3 under the jar name core-3.5.3.jar;
+# we keep it as zxing-core-3.5.3.jar so it is easy to spot in libs/.
+$zxingJar = Join-Path $libDir "zxing-core-3.5.3.jar"
+$zxingPin = $pins["zxing-core-3.5.3.jar"]
+if (Test-Path $zxingJar) {
+    Assert-Hash $zxingJar $zxingPin
+    Write-Host "have  zxing-core-3.5.3.jar"
+} else {
+    Write-Host "fetch zxing-core-3.5.3.jar"
+    Invoke-WebRequest -Uri "https://repo1.maven.org/maven2/com/google/zxing/core/3.5.3/core-3.5.3.jar" `
+        -OutFile $zxingJar -UseBasicParsing -TimeoutSec 300
+    Assert-Hash $zxingJar $zxingPin
+}
+
 # bundletool for the App Bundle, checked against the same pins table.
 $toolsDir = Join-Path $ProjectDir "tools"
 New-Item -ItemType Directory -Force -Path $toolsDir | Out-Null
