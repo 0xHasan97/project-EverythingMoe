@@ -100,7 +100,28 @@ Still not checked on the phone:
 - Patchright and QUANT (evaluated 2026-12-24) are desktop tools; nothing from them runs in
   the app.
 
-## 8. Rules for every release
+## 8. Feature plan — phone assistant and LAN tools (started v1.209)
+
+Inspired by Homedroid 2.1.1 and Ultron 1.0.11. Everything stays native Java with no new
+third-party dependency, no Gradle and no change to the storage layer (section 0).
+
+- **v1.209 (this batch): quick actions, assistant, LAN tools.**
+  - `Commands.java`: plain-Java parser for typed or spoken commands (unit tested).
+  - `QuickActions.java`: torch, battery, media volume, timer, alarm, open app by name.
+  - `NetTools.java`: Wake on LAN magic packet, local IPv4, /24 scan for open ports.
+  - `AssistantActivity.java`: one screen with quick actions, timers and alarms, a command
+    box with speech input (`RecognizerIntent`) and a spoken reply (`TextToSpeech`),
+    Wake on LAN and a network scan. Opened from Tools > Assistant & network.
+- **v1.210: local media server and web dashboard.** Extend the Wi-Fi share server with
+  folder streaming (HTTP Range), a dashboard page with a token link and browser playback.
+- **v1.211: camera monitor and routines.** Motion-triggered photo capture saved in
+  Download/EverythingMoe, plus scheduled briefs (battery, storage, alarms) on the dashboard.
+- **Later:** on-device AI pack from a user-installed model file (no model inside the APK),
+  optional user API key, step-by-step shortcuts, optional accessibility agent (off by default).
+- **Not planned:** bundled proot Alpine stack, bundled model weights, Tailscale, cloudflared,
+  SSH server, home launcher replacement.
+
+## 9. Rules for every release
 
 - Do not change the storage layer (section 0).
 - Bump `versionName` and `versionCode` in `AndroidManifest.xml`; the tag must be `v<versionName>`.

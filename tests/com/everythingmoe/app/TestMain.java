@@ -43,6 +43,43 @@ public final class TestMain {
         check(MyFilesUtil.compareBy(1, "a", 0, 5, "b", 0, 9) < 0, "compareBy size");
         check(MyFilesUtil.compareBy(3, "a.pdf", 0, 0, "b.txt", 0, 0) < 0, "compareBy type");
 
+        check(Commands.parse("torch on").kind == Commands.Kind.TORCH_ON
+                && Commands.parse("turn off the flashlight").kind == Commands.Kind.TORCH_OFF
+                && Commands.parse("torch").kind == Commands.Kind.TORCH_TOGGLE, "command torch");
+        check(Commands.parse("volume up").kind == Commands.Kind.VOLUME_UP
+                && Commands.parse("turn the volume down").kind == Commands.Kind.VOLUME_DOWN
+                && Commands.parse("volume 50").kind == Commands.Kind.VOLUME_SET
+                && Commands.parse("volume 50").value == 50
+                && Commands.parse("mute").kind == Commands.Kind.VOLUME_SET
+                && Commands.parse("mute").value == 0, "command volume");
+        check(Commands.parse("battery").kind == Commands.Kind.BATTERY, "command battery");
+        check(Commands.parse("set a timer for 5 minutes").kind == Commands.Kind.TIMER
+                && Commands.parse("set a timer for 5 minutes").value == 300
+                && Commands.parse("timer 90 seconds").value == 90
+                && Commands.parse("timer 2 hours").value == 7200
+                && Commands.parse("timer").kind == Commands.Kind.UNKNOWN, "command timer");
+        check(Commands.parse("alarm 7:30").kind == Commands.Kind.ALARM
+                && Commands.parse("alarm 7:30").value == 450
+                && Commands.parse("set alarm for 7:30 pm").value == 19 * 60 + 30
+                && Commands.parse("wake me at 12:05 am").value == 5
+                && Commands.parse("alarm 19.45").value == 19 * 60 + 45
+                && Commands.parse("alarm noon").kind == Commands.Kind.UNKNOWN, "command alarm");
+        check(Commands.parse("open camera").kind == Commands.Kind.OPEN_APP
+                && Commands.parse("open the camera").text.equals("camera")
+                && Commands.parse("open youtube").text.equals("youtube"), "command open app");
+        check(Commands.parse("scan network").kind == Commands.Kind.SCAN
+                && Commands.parse("find devices").kind == Commands.Kind.SCAN, "command network scan");
+        check(Commands.parse("wake aa:bb:cc:dd:ee:ff").kind == Commands.Kind.WAKE
+                && Commands.parse("wake aa:bb:cc:dd:ee:ff").text.equals("aa:bb:cc:dd:ee:ff")
+                && Commands.parse("wake on lan aa bb cc dd ee ff").text.equals("aa:bb:cc:dd:ee:ff"),
+                "command Wake on LAN");
+        check(Commands.parse("help").kind == Commands.Kind.HELP
+                && Commands.parse("hello").kind == Commands.Kind.UNKNOWN
+                && Commands.parse("  ").kind == Commands.Kind.UNKNOWN, "command help and fallback");
+        check("aa:bb:cc:dd:ee:ff".equals(Commands.normalizeMac("AA-BB-CC-DD-EE-FF"))
+                && "aa:bb:cc:dd:ee:ff".equals(Commands.normalizeMac("aabbccddeeff"))
+                && Commands.normalizeMac("not a mac") == null, "MAC normalisation");
+
         check("0 GB".equals(MyFilesUtil.usedSize(0)), "usedSize zero");
         check("1.5 GB".equals(MyFilesUtil.usedSize(1500000000L)), "usedSize GB");
         check(MyFilesUtil.nominalBytes(64000000000L) == 64000000000L, "nominalBytes 64 GB");

@@ -25,6 +25,8 @@ final class Bg {
     static final ExecutorService IMAGE = pool(4, "em-image");
     /** One ordered queue for a long job that must not overlap another. */
     static final ExecutorService SINGLE_IO = pool(1, "em-single");
+    /** Local network probes for the device scan: many short socket connects at once. */
+    static final ExecutorService NET = pool(24, "em-net");
     /** Short CPU work: parsing, sorting, checks. */
     static final ExecutorService COMPUTE =
             pool(Math.max(1, Runtime.getRuntime().availableProcessors() - 1), "em-cpu");

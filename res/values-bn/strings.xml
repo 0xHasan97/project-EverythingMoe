@@ -212,4 +212,64 @@
     <string name="lbl_output_device" formatted="false">আউটপুট: %1$s</string>
     <string name="lbl_sync_backup_view" formatted="false">Google Photos-এ ব্যাকআপ ও দেখুন</string>
     <string name="lbl_sync_backup_short" formatted="false">Google Photos-এ ব্যাকআপ</string>
+
+    <!-- v1.209: Quick tools and assistant, Wake on LAN and network scan. -->
+    <string name="tools_quick_section">সহায়ক ও নেটওয়ার্ক</string>
+    <string name="tools_quick_title">দ্রুত টুল ও সহায়ক</string>
+    <string name="tools_quick_sub">টর্চ, ভলিউম, টাইমার, ভয়েস কমান্ড, ওয়েক অন ল্যান ও নেটওয়ার্ক স্ক্যান</string>
+    <string name="tools_quick_open">খুলুন</string>
+    <string name="assistant_title">দ্রুত টুল ও সহায়ক</string>
+    <string name="assistant_sub">ফোনের কাজ, ভয়েস কমান্ড ও ল্যান টুল</string>
+    <string name="assistant_actions_section">দ্রুত কাজ</string>
+    <string name="assistant_torch">টর্চ</string>
+    <string name="assistant_battery">ব্যাটারি</string>
+    <string name="assistant_battery_charging" formatted="false">%1$d%% · চার্জ হচ্ছে</string>
+    <string name="assistant_battery_on" formatted="false">%1$d%% · ব্যাটারিতে</string>
+    <string name="assistant_unknown">পাওয়া যায়নি</string>
+    <string name="assistant_volume">মিডিয়া ভলিউম</string>
+    <string name="assistant_volume_now" formatted="false">%1$d / %2$d</string>
+    <string name="assistant_volume_line" formatted="false">মিডিয়া ভলিউম: %1$d / %2$d</string>
+    <string name="assistant_minus" formatted="false">−</string>
+    <string name="assistant_plus" formatted="false">＋</string>
+    <string name="assistant_timers_section">টাইমার ও অ্যালার্ম</string>
+    <string name="assistant_minutes_hint">মিনিট</string>
+    <string name="assistant_set_timer">টাইমার দিন</string>
+    <string name="assistant_alarm_hint">07:30</string>
+    <string name="assistant_set_alarm">অ্যালার্ম দিন</string>
+    <string name="assistant_timer_bad">আগে মিনিট লিখুন, যেমন 5।</string>
+    <string name="assistant_alarm_bad">আগে সময় লিখুন, যেমন 07:30।</string>
+    <string name="assistant_timer_fail">কোনো ঘড়ি অ্যাপ টাইমার নেয়নি।</string>
+    <string name="assistant_alarm_fail">কোনো ঘড়ি অ্যাপ অ্যালার্ম নেয়নি।</string>
+    <string name="assistant_reply_timer_min" formatted="false">টাইমার %1$d মিনিটের জন্য সেট হয়েছে।</string>
+    <string name="assistant_reply_timer_sec" formatted="false">টাইমার %1$d সেকেন্ডের জন্য সেট হয়েছে।</string>
+    <string name="assistant_reply_alarm" formatted="false">অ্যালার্ম %1$02d:%2$02d-এ সেট হয়েছে।</string>
+    <string name="assistant_assistant_section">সহায়ক</string>
+    <string name="assistant_command_hint">torch on, volume 50, timer 5 minutes, alarm 7:30, open camera, battery</string>
+    <string name="assistant_run">চালান</string>
+    <string name="assistant_speak">বলুন</string>
+    <string name="assistant_listening">একটি কমান্ড বলুন</string>
+    <string name="assistant_no_voice">এই ফোনে ভয়েস চেনার অ্যাপ নেই।</string>
+    <string name="assistant_reply_torch_on">টর্চ চালু।</string>
+    <string name="assistant_reply_torch_off">টর্চ বন্ধ।</string>
+    <string name="assistant_reply_no_torch">এই ফোনে পেছনের ফ্ল্যাশ নেই।</string>
+    <string name="assistant_reply_battery" formatted="false">ব্যাটারি: %1$d%%, %2$s</string>
+    <string name="assistant_charging">চার্জ হচ্ছে</string>
+    <string name="assistant_on_battery">ব্যাটারিতে</string>
+    <string name="assistant_reply_opened" formatted="false">%1$s খোলা হয়েছে।</string>
+    <string name="assistant_reply_no_app" formatted="false">&quot;%1$s&quot; নামের কোনো অ্যাপ নেই।</string>
+    <string name="assistant_reply_scan_started">স্থানীয় নেটওয়ার্ক স্ক্যান হচ্ছে…</string>
+    <string name="assistant_scanning">স্ক্যান হচ্ছে…</string>
+    <string name="assistant_scan_fail">স্ক্যান করার জন্য ওয়াই-ফাই বা ল্যান ঠিকানা নেই।</string>
+    <string name="assistant_reply_scan_done" formatted="false">%1$dটি ডিভাইস পাওয়া গেছে।</string>
+    <string name="assistant_scan_empty">খোলা পোর্টসহ কোনো ডিভাইস পাওয়া যায়নি।</string>
+    <string name="assistant_device_row" formatted="false">%1$s · পোর্ট %2$d</string>
+    <string name="assistant_reply_wake_ok" formatted="false">%1$s-এ ম্যাজিক প্যাকেট পাঠানো হয়েছে।</string>
+    <string name="assistant_wake_fail">ম্যাজিক প্যাকেট পাঠানো যায়নি। MAC ঠিকানা ও নেটওয়ার্ক দেখুন।</string>
+    <string name="assistant_reply_unknown">বুঝতে পারিনি। কমান্ড দেখতে help লিখুন।</string>
+    <string name="assistant_network_section">নেটওয়ার্ক</string>
+    <string name="assistant_ip">এই ফোন</string>
+    <string name="assistant_ip_unknown">ওয়াই-ফাই ঠিকানা নেই</string>
+    <string name="assistant_mac_hint">MAC ঠিকানা (aa:bb:cc:dd:ee:ff)</string>
+    <string name="assistant_wake">জাগান</string>
+    <string name="assistant_scan">নেটওয়ার্ক স্ক্যান</string>
 </resources>

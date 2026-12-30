@@ -726,6 +726,27 @@ Assert-True ($storageHeaderText -match 'ManagerUi\.header\(this, ManagerUi\.STOR
 Assert-True ($testText -match 'CallUtil\.safeName\(' -and $testText -match 'CallUtil\.unique\(') "tests cover the offline call name helpers"
 Assert-True ($callActivityText -match 'new LinearLayout\.LayoutParams\(0, dp\(1\), 1f\)' -and $callActivityText -notmatch 'dragBar\.addView\(new View\(this\), weight\(1f\)\)') "the float chat drag bar keeps one row height so the chat content is visible"
 
+$commandsV1209 = Get-Content (Join-Path $app "Commands.java") -Raw
+$quickV1209 = Get-Content (Join-Path $app "QuickActions.java") -Raw
+$netV1209 = Get-Content (Join-Path $app "NetTools.java") -Raw
+$assistantV1209 = Get-Content (Join-Path $app "AssistantActivity.java") -Raw
+$toolsV1209 = Get-Content (Join-Path $app "ToolsActivity.java") -Raw
+$bgV1209 = Get-Content (Join-Path $app "Bg.java") -Raw
+$manifestV1209 = Get-Content (Join-Path $root "AndroidManifest.xml") -Raw
+Assert-True ($commandsV1209 -match 'static Command parse\(String input\)' -and $commandsV1209 -notmatch 'import android\.') "Commands.java parses spoken commands with plain Java only"
+Assert-True ($quickV1209 -match 'setTorchMode' -and $quickV1209 -match 'AlarmClock\.ACTION_SET_TIMER' -and $quickV1209 -match 'AlarmClock\.ACTION_SET_ALARM' -and $quickV1209 -match 'STREAM_MUSIC' -and $quickV1209 -match 'queryIntentActivities' -and $quickV1209 -match 'BATTERY_PROPERTY_CAPACITY') "QuickActions covers torch, battery, volume, timer, alarm and open app"
+Assert-True ($netV1209 -match '6 \+ 16 \* 6' -and $netV1209 -match 'setBroadcast\(true\)' -and $netV1209 -match 'Bg\.NET\.execute' -and $netV1209 -match 'CONNECT_TIMEOUT_MS') "NetTools sends Wake on LAN and scans the local network through Bg.NET"
+Assert-True ($bgV1209 -match 'ExecutorService NET = pool\(24, "em-net"\)') "Bg owns the network scan pool"
+Assert-True ($assistantV1209 -match 'RecognizerIntent\.ACTION_RECOGNIZE_SPEECH' -and $assistantV1209 -match 'new TextToSpeech\(' -and $assistantV1209 -match 'Commands\.parse\(' -and $assistantV1209 -match 'NetTools\.scan\(' -and $assistantV1209 -match 'NetTools\.wakeOnLan\(') "AssistantActivity runs text and voice commands and shows scan results"
+Assert-True ($manifestV1209 -match 'com\.everythingmoe\.app\.AssistantActivity' -and $toolsV1209 -match 'AssistantActivity\.class' -and $toolsV1209 -match 'R\.string\.tools_quick_title' -and $toolsV1209 -match 'R\.string\.tools_quick_sub' -and $toolsV1209 -match 'R\.string\.tools_quick_open') "AssistantActivity is registered and Tools opens it"
+$stringsV1209 = [xml](Get-Content (Join-Path $root "res/values/strings.xml") -Raw)
+$namesV1209 = @($stringsV1209.resources.string | ForEach-Object { $_.name })
+$bnV1209 = [xml](Get-Content (Join-Path $root "res/values-bn/strings.xml") -Raw)
+$bnNamesV1209 = @($bnV1209.resources.string | ForEach-Object { $_.name })
+$needV1209 = @("tools_quick_title", "assistant_title", "assistant_torch", "assistant_set_timer", "assistant_scan", "assistant_reply_alarm", "assistant_reply_wake_ok")
+Assert-True ((@($needV1209 | Where-Object { $namesV1209 -notcontains $_ })).Count -eq 0 -and (@($needV1209 | Where-Object { $bnNamesV1209 -notcontains $_ })).Count -eq 0) "v1.209 assistant strings exist in English and Bangla"
+Assert-True ($testText -match 'Commands\.parse\("torch on"\)' -and $testText -match 'Commands\.normalizeMac' -and (Get-Content (Join-Path $root "run-tests.ps1") -Raw) -match 'Commands\.java') "tests cover the command parser and run-tests compiles Commands.java"
+
 if ($failed -gt 0) {
     Write-Host "$failed check(s) failed" -ForegroundColor Red
     exit 1

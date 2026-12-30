@@ -89,8 +89,27 @@ public class ToolsActivity extends Activity {
         }
         content.removeAllViews();
         addCatalogSection();
+        addAssistantSection();
         addDocumentSection();
         addUtilitiesNote();
+    }
+
+    private void addAssistantSection() {
+        section(getString(R.string.tools_quick_section));
+        LinearLayout card = card();
+        LinearLayout row = rowWithText(getString(R.string.tools_quick_title),
+                getString(R.string.tools_quick_sub));
+        TextView open = Ui.label(this, R.string.tools_quick_open, 13f, Ui.ACCENT, true);
+        open.setPadding(Ui.dp(this, 10), Ui.dp(this, 6), Ui.dp(this, 6), Ui.dp(this, 6));
+        row.addView(open);
+        row.setClickable(true);
+        row.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                startActivity(new Intent(ToolsActivity.this, AssistantActivity.class));
+            }
+        });
+        row(card, row);
     }
 
     private void addDocumentSection() {

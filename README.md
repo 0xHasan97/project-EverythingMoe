@@ -64,6 +64,12 @@ on a category card swaps it with another card and keeps that order on the phone.
   4K choices and MP3 conversion in the full build.
 - **Network** — private DNS over HTTPS or full-tunnel Cloudflare WARP for this app only;
   Wi-Fi file transfer over HTTPS with a fresh per-session certificate and off by default.
+- **Quick tools and assistant** (Tools > Assistant & network) — torch, battery, media
+  volume, timer and alarm, open an app by name, Wake on LAN with a magic packet, and a
+  local /24 scan for devices with open ports. A command box runs typed or spoken
+  commands ("torch on", "volume 50", "timer 5 minutes", "alarm 7:30", "open camera",
+  "battery", "scan network", "wake aa:bb:cc:dd:ee:ff", "help") and reads the reply
+  aloud with the phone's text-to-speech engine.
 - **Offline calls** — Wi-Fi Direct chat, audio calls, video calls and screen share with
   no internet, using the Air wire protocol (ECDH + AES-GCM, six-byte code check). Text,
   camera/gallery photos, videos, files and voice messages; offline pending queue; photo

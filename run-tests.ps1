@@ -39,6 +39,7 @@ $sources = @(
     (Join-Path $app "PinnedHttp.java"),
     (Join-Path $app "ZipAes.java"),
     (Join-Path $app "CallUtil.java"),
+    (Join-Path $app "Commands.java"),
     (Join-Path $tests "MediaFiles.java"),
     (Join-Path $tests "TestMain.java")
 )
