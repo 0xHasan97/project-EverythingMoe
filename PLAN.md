@@ -118,9 +118,16 @@ third-party dependency, no Gradle and no change to the storage layer (section 0)
   phone keystore, plain HTTP only for a local server), phone actions shared with the quick
   tools (`AiActions`, `AiChat`), and the optional accessibility agent (`PilotService`, off
   until enabled in Android settings).
-- **v1.211: local media server and web dashboard.** Extend the Wi-Fi share server with
+- **v1.211 (done): Ultron-style AI home and settings.** Home gets an AI icon right of
+  Offline calls that opens `AiHomeActivity` (red orb with three looks and seven colours,
+  greeting, chips, Ask Ultron bar, chat sheet with Chat/Activity/My PC, `AiChats`).
+  Settings > AI manager (`AiManagerActivity`) matches Ultron's Settings and opens
+  `AiSettingsActivity` pages: AI and keys (`AiKeys`, OpenRouter/NVIDIA/Google/Claude/OpenAI,
+  Another AI), Your PC link, Voice and language, Conversation, Look and theme, Support,
+  About. `AiClient` rotates free providers and adds the Claude message format.
+- **v1.212: local media server and web dashboard.** Extend the Wi-Fi share server with
   folder streaming (HTTP Range), a dashboard page with a token link and browser playback.
-- **v1.212: camera monitor and routines.** Motion-triggered photo capture saved in
+- **v1.213: camera monitor and routines.** Motion-triggered photo capture saved in
   Download/EverythingMoe, plus scheduled briefs (battery, storage, alarms) on the dashboard.
 - **Later:** on-device AI pack from a user-installed model file (no model inside the APK),
   step-by-step shortcuts, more agent actions, chat history sync in Backup & sync.

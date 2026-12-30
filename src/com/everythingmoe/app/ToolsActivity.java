@@ -2,7 +2,10 @@ package com.everythingmoe.app;
 
 import android.app.Activity;
 import android.content.Intent;
+import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
+import android.provider.Settings;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
@@ -20,6 +23,7 @@ public class ToolsActivity extends Activity {
     private LinearLayout content;
     private int paintedTheme;
     private boolean resumedOnce;
+    private boolean settingBubble;
 
     @Override
     protected void onResume() {
@@ -110,6 +114,73 @@ public class ToolsActivity extends Activity {
             }
         });
         row(card, row);
+
+        LinearLayout aiCard = card();
+        row(aiCard, switchRow(getString(R.string.ai_bubble_row),
+                getString(R.string.ai_bubble_row_sub),
+                FloatingAiService.running && Settings.canDrawOverlays(this), true,
+                new CompoundButton.OnCheckedChangeListener() {
+                    @Override
+                    public void onCheckedChanged(CompoundButton buttonView, boolean isChecked) {
+                        if (settingBubble) {
+                            return;
+                        }
+                        toggleBubble(isChecked);
+                    }
+                }));
+        LinearLayout chatRow = rowWithText(getString(R.string.ai_chat_row),
+                getString(R.string.ai_chat_row_sub));
+        TextView chatOpen = Ui.label(this, R.string.tools_quick_open, 13f, Ui.ACCENT, true);
+        chatOpen.setPadding(Ui.dp(this, 10), Ui.dp(this, 6), Ui.dp(this, 6), Ui.dp(this, 6));
+        chatRow.addView(chatOpen);
+        chatRow.setClickable(true);
+        chatRow.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                startActivity(new Intent(ToolsActivity.this, AiChatActivity.class));
+            }
+        });
+        row(aiCard, chatRow);
+    }
+
+    private void toggleBubble(final boolean on) {
+        if (!on) {
+            stopService(new Intent(this, FloatingAiService.class));
+            FloatingAiService.running = false;
+            rebuild();
+            return;
+        }
+        if (!Settings.canDrawOverlays(this)) {
+            settingBubble = true;
+            rebuild();
+            settingBubble = false;
+            Pop.of(this).heading(getString(R.string.ai_overlay_title))
+                    .body(getString(R.string.ai_overlay_body))
+                    .action(getString(R.string.ai_overlay_open), Ui.ACCENT, new Runnable() {
+                        @Override
+                        public void run() {
+                            startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                                    Uri.parse("package:" + getPackageName())));
+                        }
+                    })
+                    .action(getString(R.string.lbl_cancel), Ui.TEXT_DIM, null)
+                    .show();
+            return;
+        }
+        Intent service = new Intent(this, FloatingAiService.class);
+        try {
+            if (Build.VERSION.SDK_INT >= 26) {
+                startForegroundService(service);
+            } else {
+                startService(service);
+            }
+            FloatingAiService.running = true;
+            Toast.makeText(this, R.string.ai_floating_on, Toast.LENGTH_SHORT).show();
+        } catch (Exception e) {
+            FloatingAiService.running = false;
+            Toast.makeText(this, R.string.ai_floating_fail, Toast.LENGTH_SHORT).show();
+        }
+        rebuild();
     }
 
     private void addDocumentSection() {

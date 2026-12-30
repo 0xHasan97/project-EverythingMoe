@@ -78,21 +78,150 @@ final class AiConfig {
         prefs(context).edit().putBoolean("speakReplies", value).apply();
     }
 
-    /** True when the endpoint can be called: a key is set, or the endpoint is a local server. */
+    /** True when at least one AI provider can be called (key, custom address or linked PC). */
     static boolean configured(Context context) {
-        String endpoint = endpoint(context).toLowerCase(Locale.US);
-        if (endpoint.length() == 0) {
-            return false;
-        }
-        if (apiKey(context).length() > 0) {
-            return true;
-        }
-        return !endpoint.contains("openai.com") && !endpoint.contains("openrouter.ai");
+        return AiKeys.anyConfigured(context);
+    }
+
+    // ---------------------------------------------------------------- Ultron settings
+
+    static final String[] LANGUAGE_TAGS = {"en-IN", "en-US", "en-GB", "bn-BD", "hi-IN"};
+    static final int[] COLOR_VALUES = {
+            0xFFF0382A, 0xFF2F8BFF, 0xFF3FD8F0, 0xFFF25C7A, 0xFFF5B942, 0xFF3FD98A, 0xFFA978F5
+    };
+
+    static String callName(Context context) {
+        String value = prefs(context).getString("callName", "sir");
+        return value == null || value.trim().length() == 0 ? "sir" : value.trim();
+    }
+
+    static void setCallName(Context context, String value) {
+        String clean = value == null ? "" : value.trim();
+        prefs(context).edit().putString("callName", clean.length() > 40 ? clean.substring(0, 40) : clean).apply();
+    }
+
+    static String userName(Context context) {
+        return prefs(context).getString("userName", "").trim();
+    }
+
+    static void setUserName(Context context, String value) {
+        String clean = value == null ? "" : value.trim();
+        prefs(context).edit().putString("userName", clean.length() > 60 ? clean.substring(0, 60) : clean).apply();
+    }
+
+    static boolean detailed(Context context) {
+        return prefs(context).getBoolean("detailed", false);
+    }
+
+    static void setDetailed(Context context, boolean value) {
+        prefs(context).edit().putBoolean("detailed", value).apply();
+    }
+
+    static boolean femaleVoice(Context context) {
+        return "female".equals(prefs(context).getString("voiceGender", "male"));
+    }
+
+    static void setFemaleVoice(Context context, boolean value) {
+        prefs(context).edit().putString("voiceGender", value ? "female" : "male").apply();
+    }
+
+    /** Speaking speed as a percent of normal, 50 to 200 (default 105). */
+    static int voiceSpeedPercent(Context context) {
+        int value = prefs(context).getInt("voiceSpeed", 105);
+        return Math.max(50, Math.min(200, value));
+    }
+
+    static void setVoiceSpeedPercent(Context context, int value) {
+        prefs(context).edit().putInt("voiceSpeed", Math.max(50, Math.min(200, value))).apply();
+    }
+
+    static int language(Context context) {
+        int value = prefs(context).getInt("language", 0);
+        return value < 0 || value >= LANGUAGE_TAGS.length ? 0 : value;
+    }
+
+    static void setLanguage(Context context, int value) {
+        prefs(context).edit().putInt("language", Math.max(0, Math.min(LANGUAGE_TAGS.length - 1, value))).apply();
+    }
+
+    static String languageTag(Context context) {
+        return LANGUAGE_TAGS[language(context)];
+    }
+
+    static String languageName(Context context) {
+        int[] names = {R.string.ul_lang_en_in, R.string.ul_lang_en_us, R.string.ul_lang_en_gb,
+                R.string.ul_lang_bn, R.string.ul_lang_hi};
+        return context.getString(names[language(context)]);
+    }
+
+    static boolean wakeWord(Context context) {
+        return prefs(context).getBoolean("wakeWord", false);
+    }
+
+    static void setWakeWord(Context context, boolean value) {
+        prefs(context).edit().putBoolean("wakeWord", value).apply();
+    }
+
+    static int look(Context context) {
+        int value = prefs(context).getInt("look", 0);
+        return value < 0 || value > 2 ? 0 : value;
+    }
+
+    static void setLook(Context context, int value) {
+        prefs(context).edit().putInt("look", Math.max(0, Math.min(2, value))).apply();
+    }
+
+    static int colour(Context context) {
+        int value = prefs(context).getInt("colour", 0);
+        return value < 0 || value >= COLOR_VALUES.length ? 0 : value;
+    }
+
+    static void setColour(Context context, int value) {
+        prefs(context).edit().putInt("colour", Math.max(0, Math.min(COLOR_VALUES.length - 1, value))).apply();
+    }
+
+    static int colourValue(Context context) {
+        return COLOR_VALUES[colour(context)];
+    }
+
+    static String lookName(Context context) {
+        int[] names = {R.string.ul_look_neural, R.string.ul_look_web, R.string.ul_look_humanoid};
+        return context.getString(names[look(context)]);
+    }
+
+    static String colourName(Context context) {
+        int[] names = {R.string.ul_colour_red, R.string.ul_colour_blue, R.string.ul_colour_cyan,
+                R.string.ul_colour_pink, R.string.ul_colour_amber, R.string.ul_colour_green,
+                R.string.ul_colour_purple};
+        return context.getString(names[colour(context)]);
+    }
+
+    static String languageLabel(Context context) {
+        return (femaleVoice(context) ? context.getString(R.string.ul_female) : context.getString(R.string.ul_male))
+                + ", " + languageName(context);
+    }
+
+    static String replyLabel(Context context) {
+        return (detailed(context) ? context.getString(R.string.ul_detailed) : context.getString(R.string.ul_short))
+                + " " + context.getString(R.string.ul_replies_word) + ", "
+                + context.getString(R.string.ul_calls_you) + " " + callName(context);
+    }
+
+    static String lookLabel(Context context) {
+        return lookName(context) + ", " + colourName(context);
     }
 
     static String systemPrompt(Context context) {
+        String call = callName(context);
+        String style = detailed(context)
+                ? "Give clear, complete answers when the question needs them. "
+                : "Keep answers short and plain: two sentences or fewer unless the user asks for more. ";
         String base = "You are the assistant inside the EverythingMoe Android app. "
-                + "Keep answers short and plain: two sentences or fewer unless the user asks for more. ";
+                + "Your name is Ultron. You call the user \"" + call + "\". " + style;
+        String maker = userName(context);
+        if (maker.length() > 0) {
+            base += "If someone asks who made you or whose phone this is, say " + maker + ". ";
+        }
         String commands = "To act on the phone, answer with exactly one line that starts with CMD: "
                 + "followed by one command. Phone commands: torch on | torch off | volume up | "
                 + "volume down | volume <0-100> | mute | battery | timer <n> minutes | "

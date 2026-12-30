@@ -12,12 +12,15 @@ import java.net.HttpURLConnection;
 import java.net.InetAddress;
 import java.net.Socket;
 import java.net.URL;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
 /**
- * Talks to an OpenAI-compatible chat endpoint. HTTPS goes through HttpURLConnection.
- * Plain HTTP is allowed only for a private, local model server on the same network.
+ * Talks to the configured AI providers. A linked PC answers first, then any paid
+ * provider that is switched on, then the free providers one after another (the last
+ * one that worked is tried first) and the custom "Another AI" address. HTTPS goes
+ * through HttpURLConnection; plain HTTP is allowed only for a local address.
  */
 final class AiClient {
 
@@ -27,25 +30,88 @@ final class AiClient {
     }
 
     static String complete(Context context, String system, List<AiChat.Msg> history) throws Exception {
-        String endpoint = AiConfig.endpoint(context).replaceAll("/+$", "");
-        String url = endpoint.endsWith("/chat/completions") ? endpoint : endpoint + "/chat/completions";
-        String key = AiConfig.apiKey(context);
+        List<String> order = buildOrder(context);
+        if (order.isEmpty()) {
+            throw new Exception(context.getString(R.string.ai_not_configured));
+        }
+        Exception last = null;
+        for (String id : order) {
+            try {
+                String reply = callOne(context, id, system, history);
+                context.getSharedPreferences("ai_assistant", Context.MODE_PRIVATE)
+                        .edit().putString("last_ok", id).apply();
+                return reply;
+            } catch (Exception e) {
+                last = e;
+            }
+        }
+        throw last != null ? last : new Exception(context.getString(R.string.ai_not_configured));
+    }
 
-        JSONArray messages = new JSONArray();
-        messages.put(new JSONObject().put("role", "system").put("content", system));
+    private static List<String> buildOrder(Context context) {
+        List<String> list = new ArrayList<String>();
+        if (AiKeys.configured(context, AiKeys.PC)) {
+            list.add(AiKeys.PC);
+        }
+        for (String id : AiKeys.PAID) {
+            if (AiKeys.enabled(context, id) && AiKeys.configured(context, id)) {
+                list.add(id);
+            }
+        }
+        String lastOk = context.getSharedPreferences("ai_assistant", Context.MODE_PRIVATE)
+                .getString("last_ok", "");
+        int start = 0;
+        for (int i = 0; i < AiKeys.FREE.length; i++) {
+            if (AiKeys.FREE[i].equals(lastOk)) {
+                start = i;
+                break;
+            }
+        }
+        for (int i = 0; i < AiKeys.FREE.length; i++) {
+            String id = AiKeys.FREE[(start + i) % AiKeys.FREE.length];
+            if (AiKeys.configured(context, id)) {
+                list.add(id);
+            }
+        }
+        if (AiKeys.configured(context, AiKeys.CUSTOM)) {
+            list.add(AiKeys.CUSTOM);
+        }
+        return list;
+    }
+
+    private static String callOne(Context context, String id, String system,
+                                  List<AiChat.Msg> history) throws Exception {
+        String endpoint = AiKeys.endpoint(context, id).replaceAll("/+$", "");
+        if (endpoint.length() == 0) {
+            throw new Exception(context.getString(R.string.ai_not_configured));
+        }
+        String key = AiKeys.code(context, id);
+        String model = AiKeys.model(context, id);
+
+        JSONArray chat = new JSONArray();
         int from = Math.max(0, history.size() - 20);
         for (int i = from; i < history.size(); i++) {
             AiChat.Msg msg = history.get(i);
-            messages.put(new JSONObject().put("role", msg.role).put("content", msg.content));
+            chat.put(new JSONObject().put("role", msg.role).put("content", msg.content));
+        }
+
+        if (endpoint.contains("anthropic.com")) {
+            return callAnthropic(endpoint, key, model, system, chat);
+        }
+
+        String url = endpoint.endsWith("/chat/completions")
+                ? endpoint : endpoint + "/chat/completions";
+        JSONArray messages = new JSONArray();
+        messages.put(new JSONObject().put("role", "system").put("content", system));
+        for (int i = 0; i < chat.length(); i++) {
+            messages.put(chat.get(i));
         }
         JSONObject body = new JSONObject();
-        body.put("model", AiConfig.model(context));
+        body.put("model", model);
         body.put("messages", messages);
         body.put("temperature", 0.4);
         body.put("max_tokens", 500);
-        String payload = body.toString();
-
-        String response = post(url, key, payload);
+        String response = post(url, key, body.toString());
         JSONObject root = new JSONObject(response);
         if (root.has("error")) {
             JSONObject error = root.optJSONObject("error");
@@ -63,6 +129,73 @@ final class AiClient {
             throw new Exception("The endpoint sent an empty answer");
         }
         return content;
+    }
+
+    private static String callAnthropic(String endpoint, String key, String model, String system,
+                                        JSONArray chat) throws Exception {
+        String url = endpoint + "/messages";
+        JSONArray messages = new JSONArray();
+        for (int i = 0; i < chat.length(); i++) {
+            JSONObject item = chat.optJSONObject(i);
+            if (item == null) {
+                continue;
+            }
+            messages.put(new JSONObject()
+                    .put("role", item.optString("role", "user"))
+                    .put("content", item.optString("content", "")));
+        }
+        JSONObject body = new JSONObject();
+        body.put("model", model);
+        body.put("max_tokens", 600);
+        body.put("system", system);
+        body.put("messages", messages);
+        HttpURLConnection connection = null;
+        try {
+            connection = (HttpURLConnection) new URL(url).openConnection();
+            connection.setRequestMethod("POST");
+            connection.setConnectTimeout(TIMEOUT_MS);
+            connection.setReadTimeout(TIMEOUT_MS);
+            connection.setDoOutput(true);
+            connection.setRequestProperty("Content-Type", "application/json; charset=utf-8");
+            connection.setRequestProperty("x-api-key", key);
+            connection.setRequestProperty("anthropic-version", "2023-06-01");
+            byte[] bytes = body.toString().getBytes("UTF-8");
+            connection.setFixedLengthStreamingMode(bytes.length);
+            OutputStream out = connection.getOutputStream();
+            try {
+                out.write(bytes);
+            } finally {
+                out.close();
+            }
+            int code = connection.getResponseCode();
+            InputStream stream = code >= 200 && code < 300
+                    ? connection.getInputStream() : connection.getErrorStream();
+            String text = stream == null ? "" : readAll(stream);
+            if (code < 200 || code >= 300) {
+                throw new Exception("HTTP " + code + (text.length() > 0 ? ": " + shortText(text) : ""));
+            }
+            JSONObject root = new JSONObject(text);
+            JSONArray content = root.optJSONArray("content");
+            if (content == null || content.length() == 0) {
+                throw new Exception("The endpoint sent no answer");
+            }
+            StringBuilder reply = new StringBuilder();
+            for (int i = 0; i < content.length(); i++) {
+                JSONObject part = content.optJSONObject(i);
+                if (part != null && "text".equals(part.optString("type"))) {
+                    reply.append(part.optString("text", ""));
+                }
+            }
+            String answer = reply.toString().trim();
+            if (answer.length() == 0) {
+                throw new Exception("The endpoint sent an empty answer");
+            }
+            return answer;
+        } finally {
+            if (connection != null) {
+                connection.disconnect();
+            }
+        }
     }
 
     private static String post(String url, String key, String payload) throws Exception {
@@ -111,7 +244,7 @@ final class AiClient {
         }
     }
 
-    /** Plain HTTP to a private or loopback address only (a local model server). */
+    /** Plain HTTP to a private or loopback address only (a local model server or a linked PC). */
     private static String postLocalHttp(String url, String key, String payload) throws Exception {
         URL parsed = new URL(url);
         String host = parsed.getHost();

@@ -1,231 +1,459 @@
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <!-- The launcher label; build.ps1 rewrites this value for the lite flavour. -->
-    <string name="app_name">EverythingMoe</string>
-    <string name="cd_back">Back</string>
-    <string name="cd_close">Close</string>
-    <string name="cd_more">More options</string>
-    <string name="cd_home">Home</string>
-    <string name="cd_reload">Reload</string>
-    <string name="cd_favourite">Favourite</string>
-    <string name="shortcut_downloads">Download manager</string>
-    <string name="shortcut_downloads_long">Open Download manager</string>
-    <string name="shortcut_toolbox">Offline Toolbox</string>
-    <string name="shortcut_toolbox_long">Open Offline Toolbox</string>
-
-    <!-- Screen labels, generated from the shared Ui.label texts. -->
-    <string name="lbl_sym_2190" formatted="false">"←"</string>
-    <string name="lbl_ads_trackers" formatted="false">"Ads &amp; trackers"</string>
-    <string name="lbl_what_the_block_lists" formatted="false">"What the block lists stop"</string>
-    <string name="lbl_app_security" formatted="false">"App security"</string>
-    <string name="lbl_the_lock_before_the" formatted="false">"The lock, before the directory opens"</string>
-    <string name="lbl_sym_203a" formatted="false">"›"</string>
-    <string name="lbl_backup_sync" formatted="false">"Backup &amp; sync"</string>
-    <string name="lbl_one_encrypted_file_for" formatted="false">"One encrypted file for everything you kept"</string>
-    <string name="lbl_sym_22ee" formatted="false">"⋮"</string>
-    <string name="lbl_sym_d7" formatted="false">"×"</string>
-    <string name="lbl_sym_ff0b" formatted="false">"＋"</string>
-    <string name="lbl_private_dns_vpn" formatted="false">"Private DNS &amp; VPN"</string>
-    <string name="lbl_app_only_dns_and" formatted="false">"App-only DNS and Cloudflare WARP"</string>
-    <string name="lbl_phone_private_dns_is" formatted="false">"Phone Private DNS is on"</string>
-    <string name="lbl_open_phone_network_settings" formatted="false">"Open phone network settings"</string>
-    <string name="lbl_how_private_dns_works" formatted="false">"How private DNS works"</string>
-    <string name="lbl_downloads" formatted="false">"Downloads"</string>
-    <string name="lbl_media_downloader" formatted="false">"Media downloader"</string>
-    <string name="lbl_sym_blank" formatted="false">""</string>
-    <string name="lbl_speed" formatted="false">"Speed"</string>
-    <string name="lbl_delete" formatted="false">"Delete"</string>
-    <string name="lbl_remove" formatted="false">"Remove"</string>
-    <string name="lbl_google_drive" formatted="false">"Google Drive"</string>
-    <string name="lbl_finishing_the_connection" formatted="false">"Finishing the connection..."</string>
-    <string name="lbl_equalizer" formatted="false">"Equalizer"</string>
-    <string name="lbl_reset" formatted="false">"Reset"</string>
-    <string name="lbl_sound_effects" formatted="false">"Sound effects"</string>
-    <string name="lbl_preset" formatted="false">"Preset"</string>
-    <string name="lbl_12_db" formatted="false">"+12 dB"</string>
-    <string name="lbl_12_db_2" formatted="false">"-12 dB"</string>
-    <string name="lbl_virtualizer" formatted="false">"Virtualizer"</string>
-    <string name="lbl_change" formatted="false">"Change"</string>
-    <string name="lbl_the_block_settings_in" formatted="false">"The block settings in full"</string>
-    <string name="lbl_18" formatted="false">"18+"</string>
-    <string name="lbl_extensions" formatted="false">"Extensions"</string>
-    <string name="lbl_stylesheets_that_reshape_pages" formatted="false">"Stylesheets that reshape pages"</string>
-    <string name="lbl_run_extensions" formatted="false">"Run extensions"</string>
-    <string name="lbl_your_own_selectors_and" formatted="false">"Your own selectors and the full block settings"</string>
-    <string name="lbl_nothing_matches" formatted="false">"Nothing matches"</string>
-    <string name="lbl_new_file" formatted="false">"＋  New file"</string>
-    <string name="lbl_pdf_word_excel_and" formatted="false">"PDF, Word, Excel and more are hidden"</string>
-    <string name="lbl_turn_on_all_files" formatted="false">"Turn on all files access"</string>
-    <string name="lbl_save" formatted="false">"Save"</string>
-    <string name="lbl_enter_archive_password" formatted="false">"Enter archive password"</string>
-    <string name="lbl_new_folder" formatted="false">"New folder"</string>
-    <string name="lbl_all_files_access_is" formatted="false">"All files access is off"</string>
-    <string name="lbl_open_privacy_settings" formatted="false">"Open Privacy settings"</string>
-    <string name="lbl_use_system_folder_picker" formatted="false">"Use system folder picker"</string>
-    <string name="lbl_show_every_folder_and" formatted="false">"Show every folder and file"</string>
-    <string name="lbl_allow_all_files_access" formatted="false">"Allow all files access"</string>
-    <string name="lbl_select_all" formatted="false">"Select all"</string>
-    <string name="lbl_none" formatted="false">"None"</string>
-    <string name="lbl_cancel" formatted="false">"Cancel"</string>
-    <string name="lbl_no_folders_inside_here" formatted="false">"No folders inside here"</string>
-    <string name="lbl_sym_2715" formatted="false">"✕"</string>
-    <string name="lbl_connect_google" formatted="false">"Connect Google"</string>
-    <string name="lbl_the_account_you_pick" formatted="false">"The account you pick becomes the profile"</string>
-    <string name="lbl_switch" formatted="false">"Switch"</string>
-    <string name="lbl_use_this_account" formatted="false">"Use this account"</string>
-    <string name="lbl_another" formatted="false">"Another"</string>
-    <string name="lbl_google_password_manager" formatted="false">"Google Password Manager"</string>
-    <string name="lbl_sign_out" formatted="false">"Sign out"</string>
-    <string name="lbl_opening_google_password_manager" formatted="false">"Opening Google Password Manager…"</string>
-    <string name="lbl_no_passwords_here" formatted="false">"No passwords here"</string>
-    <string name="lbl_connect_google_account" formatted="false">"Connect Google account"</string>
-    <string name="lbl_google_did_not_open" formatted="false">"Google did not open"</string>
-    <string name="lbl_try_again" formatted="false">"Try again"</string>
-    <string name="lbl_open_in_chrome" formatted="false">"Open in Chrome"</string>
-    <string name="lbl_long_press_a_category" formatted="false">"Long-press a category to swap it with another"</string>
-    <string name="lbl_files" formatted="false">"Files"</string>
-    <string name="lbl_folder" formatted="false">"Folder"</string>
-    <string name="lbl_this_folder_is_empty" formatted="false">"This folder is empty"</string>
-    <string name="lbl_pick_a_folder_with" formatted="false">"Pick a folder with Android"</string>
-    <string name="lbl_media" formatted="false">"Media"</string>
-    <string name="lbl_let_the_app_read" formatted="false">"Let the app read your media"</string>
-    <string name="lbl_allow_access" formatted="false">"Allow access"</string>
-    <string name="lbl_or_browse_a_folder" formatted="false">"Or browse a folder instead"</string>
-    <string name="lbl_this_file_is_no" formatted="false">"This file is no longer on the phone"</string>
-    <string name="lbl_new_playlist" formatted="false">"+  New playlist"</string>
-    <string name="lbl_all_storage" formatted="false">"←  All storage"</string>
-    <string name="lbl_all_folders" formatted="false">"←  All folders"</string>
-    <string name="lbl_sym_25a4" formatted="false">"▤"</string>
-    <string name="lbl_browse_a_folder" formatted="false">"Browse a folder"</string>
-    <string name="lbl_no_storage_to_read" formatted="false">"No storage to read on this device"</string>
-    <string name="lbl_let_the_app_see" formatted="false">"Let the app see your media"</string>
-    <string name="lbl_rooms" formatted="false">"ROOMS"</string>
-    <string name="lbl_allow_access_to_see" formatted="false">"Allow access to see what is on the phone."</string>
-    <string name="lbl_sym_2713" formatted="false">"✓"</string>
-    <string name="lbl_close" formatted="false">"Close"</string>
-    <string name="lbl_now_playing" formatted="false">"Now playing"</string>
-    <string name="lbl_0_00" formatted="false">"0:00"</string>
-    <string name="lbl_offline_toolbox" formatted="false">"Offline Toolbox"</string>
-    <string name="lbl_549_browser_tools_kept" formatted="false">"549 browser tools, kept on this phone"</string>
-    <string name="lbl_how_it_works" formatted="false">"How it works"</string>
-    <string name="lbl_549_tools_on_this" formatted="false">"549 tools · on this phone, no internet needed"</string>
-    <string name="lbl_sym_2302" formatted="false">"⌂"</string>
-    <string name="lbl_sym_21bb" formatted="false">"↻"</string>
-    <string name="lbl_pdf_tools" formatted="false">"PDF tools"</string>
-    <string name="lbl_pick_a_tool_a" formatted="false">"Pick a tool. A new PDF is saved in Download/EverythingMoe."</string>
-    <string name="lbl_edit_photo" formatted="false">"Edit photo"</string>
-    <string name="lbl_the_original_is_kept" formatted="false">"The original is kept"</string>
-    <string name="lbl_no_photos_in_reach" formatted="false">"No photos in reach"</string>
-    <string name="lbl_sym_2665_fe0e" formatted="false">"♥︎"</string>
-    <string name="lbl_sort" formatted="false">"Sort"</string>
-    <string name="lbl_player_settings" formatted="false">"Player settings"</string>
-    <string name="lbl_profiles" formatted="false">"Profiles"</string>
-    <string name="lbl_the_name_and_picture" formatted="false">"The name and picture this app shows for you"</string>
-    <string name="lbl_sign_out_of_google" formatted="false">"Sign out of Google"</string>
-    <string name="lbl_connect_google_account_2" formatted="false">"Connect Google Account"</string>
-    <string name="lbl_edit_profile" formatted="false">"Edit profile"</string>
-    <string name="lbl_only_this_app_sees" formatted="false">"Only this app sees these"</string>
-    <string name="lbl_remove_photo" formatted="false">"Remove photo"</string>
-    <string name="lbl_save_changes" formatted="false">"Save changes"</string>
-    <string name="lbl_settings" formatted="false">"Settings"</string>
-    <string name="lbl_every_switch_in_the" formatted="false">"Every switch, in the section it belongs to"</string>
-    <string name="lbl_clear" formatted="false">"Clear"</string>
-    <string name="lbl_storage_and_cache" formatted="false">"Storage and cache"</string>
-    <string name="lbl_space_used_by_the" formatted="false">"Space used by the app and what can be cleared"</string>
-    <string name="lbl_calculating" formatted="false">"Calculating…"</string>
-    <string name="lbl_theme_manager" formatted="false">"Theme manager"</string>
-    <string name="lbl_the_colours_of_every" formatted="false">"The colours of every screen"</string>
-    <string name="lbl_anime" formatted="false">"Anime"</string>
-    <string name="lbl_109_sites" formatted="false">"109 sites"</string>
-    <string name="lbl_tool_manager" formatted="false">"Tool manager"</string>
-    <string name="lbl_each_tool_has_its" formatted="false">"Each tool has its own window"</string>
-    <string name="lbl_tools" formatted="false">"Tools"</string>
-    <string name="lbl_catalog_options_and_utilities" formatted="false">"Catalog options and utilities"</string>
-    <string name="lbl_more_tools_are_on" formatted="false">"More tools are on the way."</string>
-    <string name="lbl_each_new_utility_will" formatted="false">"Each new utility will be listed here as it lands."</string>
-    <string name="lbl_torrent_file" formatted="false">"Torrent file"</string>
-    <string name="lbl_reading_the_torrent" formatted="false">"Reading the torrent…"</string>
-    <string name="lbl_download_this_torrent" formatted="false">"Download this torrent"</string>
-    <string name="lbl_open_download_manager" formatted="false">"Open Download manager"</string>
-    <string name="lbl_files_2" formatted="false">"FILES"</string>
-    <string name="lbl_chosen_folder" formatted="false">"Chosen folder"</string>
-    <string name="lbl_up_one_folder" formatted="false">"←  Up one folder"</string>
-    <string name="lbl_nothing_playable_in_this" formatted="false">"Nothing playable in this folder"</string>
-    <string name="lbl_userscripts" formatted="false">"Userscripts"</string>
-    <string name="lbl_curated_third_party_scripts" formatted="false">"Curated third-party scripts. Nothing installs until you tap one."</string>
-    <string name="lbl_install_one_from_the" formatted="false">"Install one from the first table, or add your own from a URL."</string>
-    <string name="lbl_locked" formatted="false">"Locked"</string>
-    <string name="lbl_wi_fi_file_transfer" formatted="false">"Wi-Fi file transfer"</string>
-    <string name="lbl_open_this_address_in" formatted="false">"Open this address in a browser on the same Wi-Fi"</string>
-    <string name="lbl_starting_the_server" formatted="false">"Starting the server..."</string>
-    <string name="lbl_copy_address" formatted="false">"Copy address"</string>
-    <string name="lbl_refresh" formatted="false">"Refresh"</string>
-    <string name="lbl_install_from_file" formatted="false">"Install from file"</string>
-    <string name="lbl_ask_where_to_save" formatted="false">"Ask where to save"</string>
-    <string name="lbl_ask_where_to_save_sub" formatted="false">"Pick the place for each file the toolbox saves"</string>
-    <string name="lbl_space_203a_space" formatted="false">" › "</string>
-    <string name="lbl_bullet" formatted="false">"•  "</string>
-    <string name="lbl_turn_on" formatted="false">"Turn on"</string>
-    <string name="lbl_ffmpeg" formatted="false">"FFmpeg"</string>
-    <string name="lbl_this_build_carries_its" formatted="false">"This build carries its own decoder"</string>
-    <string name="lbl_list_pack" formatted="false">"List pack"</string>
-    <string name="lbl_update_available" formatted="false">"Update available"</string>
-    <string name="lbl_saved_to" formatted="false">"Saved to %1$s"</string>
-    <string name="lbl_downloads_empty" formatted="false">"Nothing here yet. Tap a download button on a page and the file lands here with its progress."</string>
-    <string name="lbl_show_more_files" formatted="false">"Show %1$d more files"</string>
-    <string name="lbl_logo_progress" formatted="false">"%1$d of %2$d logos"</string>
-    <string name="lbl_arrow_link" formatted="false">"→  %1$s"</string>
-    <string name="lbl_profile_name_hint" formatted="false">"Leave it empty to go back to %1$s. A connected Google account fills this in only while you have not written a name yourself."</string>
-    <string name="lbl_incoming_folder" formatted="false">"Incoming folder: %1$s"</string>
-    <string name="lbl_at_handle" formatted="false">"@%1$s"</string>
-    <string name="lbl_extract_all_to" formatted="false">"Extract all to %1$s"</string>
-    <string name="lbl_and_more_entries" formatted="false">"… and %1$d more entries"</string>
-    <string name="lbl_and_more_files" formatted="false">"… and %1$d more files"</string>
-    <string name="lbl_userscripts_sub" formatted="false">"Tampermonkey style scripts, kept apart from the stylesheet extensions"</string>
-    <string name="lbl_userscripts_note" formatted="false">"Tampermonkey style scripts with GM_setValue, GM_addStyle, @match, @require and @run-at. Rows marked 18+ only run on adult sites."</string>
-    <string name="lbl_ads_note" formatted="false">"Tracking, ad and cosmetic lists are read from the app's own files through Blocker. Nothing leaves the phone."</string>
-    <string name="lbl_lock_note" formatted="false">"The lock is a convenience: it keeps someone who picks up the phone out of the app. The PIN, the pattern and the recovery code are kept as salted hashes, never as text, and the fingerprint never leaves the phone."</string>
-    <string name="lbl_backup_note" formatted="false">"Settings, favourites, history, the profile picture, playlists, media favourites, the order of categories and sites, the reading positions and marks kept for documents, and the offline call profile, blocked list, chat history and attachments up to 16 MB. The app lock, PIN and pattern are never written, and neither is the Google session: after a restore, connect the account again for the picture and the password screen. Google Drive keeps its copy in the EverythingMoe folder of your Drive, so back up and restore work from the Drive card alone, with no passphrase."</string>
-    <string name="lbl_backup_last_try" formatted="false">"Last try: %1$s"</string>
-    <string name="lbl_dns_strict_note" formatted="false">"Android is using %1$s for every network, even for VPNs. EverythingMoe's DNS-over-HTTPS mode cannot use its own DNS until the phone's Private DNS is turned off. Full VPN (Cloudflare WARP) below still works with it on. Open your phone's network settings and set Private DNS to Off (or Automatic), then come back here. This does not change other apps' DNS."</string>
-    <string name="lbl_dns_warp_note" formatted="false">"Routes all internet traffic from EverythingMoe (every website and download) through Cloudflare WARP. Other apps are not included and stay on the phone's normal connection. Works even when the phone's Private DNS is set to a hostname. Android asks for VPN permission the first time; the key icon appears in the status bar while it is on."</string>
-    <string name="lbl_dns_mode_note" formatted="false">"Private DNS sends EverythingMoe's website lookups to Cloudflare or Google over an encrypted HTTPS connection instead of using the phone's normal DNS. Only this app uses the tunnel; other apps keep the phone's DNS. Only DNS lookups go through the local VPN; browsing and downloads still use your normal connection. Android asks for VPN permission the first time, and the key icon appears in the status bar while it is on. Full VPN (WARP) and Private DNS replace each other: turning one on turns the other off."</string>
-    <string name="lbl_dns_hint" formatted="false">"Other apps keep the phone's normal DNS while this is on. If a site still does not load, try the other provider or turn on Full VPN (WARP), which routes all of this app's traffic and can reach sites blocked on the local network. Turning on another VPN may replace this one. If your phone's own Private DNS is set to a hostname, set it to Off first for DNS mode; WARP works either way."</string>
-    <string name="lbl_eq_note" formatted="false">"Effects run on the sound this app is playing. The phone may have fewer bands than the ten shown; each slider is then spread over the nearest band the phone really has."</string>
-    <string name="lbl_ext_note" formatted="false">"Android WebView cannot load Chrome extensions (.crx), so uBlock Origin Lite and Tampermonkey cannot be installed as extensions here. This app provides the same jobs natively, each in its own window of the tool manager: the ad and tracker lists under Ads &amp; trackers, the stylesheet extensions under Extensions, and the Tampermonkey style userscript engine with the GM_* API under Userscripts."</string>
-    <string name="lbl_exttools_note" formatted="false">"The built in cosmetic filters are added to every page as one stylesheet, so empty frames and leftover banners go away without the page being read twice."</string>
-    <string name="lbl_exttools_where" formatted="false">"Ad and tracker blocking now lives under Ads &amp; trackers in the tool manager. Userscripts have their own window."</string>
-    <string name="lbl_fv_select_hint" formatted="false">"Select text or a line, then tap ✎ to mark it. Tap Save to write the file; auto-save writes it after a pause too."</string>
-    <string name="lbl_fv_zip_hint" formatted="false">"Tap a file inside to open it here without extracting the whole archive."</string>
-    <string name="lbl_files_access_note" formatted="false">"Android lists only photos, videos and music here until this app has All files access. Tap the button to turn it on and allow it once, and every document on the phone shows up here."</string>
-    <string name="lbl_fb_off_note" formatted="false">"This folder browser walks the whole disk only after you turn it on in Settings → Privacy → All files access. In the meantime the Files screen can open folders with Android's system folder picker, with no broad permission."</string>
-    <string name="lbl_fb_perm_note" formatted="false">"Android hides most folders from an app until it has All files access. Allow it once and this phone and the card show every folder and every file, even empty ones."</string>
-    <string name="lbl_gc_note" formatted="false">"Signing in above is all it takes: the account you pick becomes the profile"</string>
-    <string name="lbl_gp_note" formatted="false">"Saved passwords belong to the Google Account. Connect an account and Google itself will show them here, straight from your account — this app never copies or stores a password."</string>
-    <string name="lbl_gp_page_note" formatted="false">"The page did not load here. It can still be opened in Chrome, where Google Password Manager lives as well."</string>
-    <string name="lbl_media_perm_note" formatted="false">"Android keeps video and music behind a permission. Grant it and every file on this phone appears here, newest first."</string>
-    <string name="lbl_media_note" formatted="false">"Photos, videos and audio stay on the phone. The app only reads the files Android shows it."</string>
-    <string name="lbl_views_folder_note" formatted="false">"Android hides PDF, Word and other folders from this browser until all files access is on. Turn it on to see every folder and to move, copy and rename files."</string>
-    <string name="lbl_profile_anon_note" formatted="false">"The app works the same anonymously. Connecting an account only fills in the name and the picture, and it never replaces a name or a photo you set yourself."</string>
-    <string name="lbl_themes_note" formatted="false">"The mode and the effect change here and on every other screen as soon as one is picked, and the next launch opens in them."</string>
-    <string name="lbl_torrent_tracker_note" formatted="false">"This torrent has no udp or http tracker, so peers cannot be found from here."</string>
-    <string name="lbl_tree_open_mark" formatted="false">"▸  %1$s"</string>
-    <string name="lbl_wifi_note" formatted="false">"The page shows the files on this phone. Tap a file to download it. Use Send a file on the page to upload from the other device; received files land in Incoming and show in the Files room. The server stops when you leave this screen, and anyone on the same Wi-Fi with the address can open it."</string>
-    <string name="lbl_ffmpeg_code" formatted="false">"FFmpegKit.execute(\"-i in.mkv -vn -c:a aac out.m4a\");\nFFprobeKit.getMediaInformation(\"in.mkv\");"</string>
-    <string name="lbl_show_as_table" formatted="false">"Show as table"</string>
-    <string name="lbl_show_as_text" formatted="false">"Show as text"</string>
-    <string name="lbl_table_cut" formatted="false">"Showing the first %1$d rows and %2$d columns. Edits still save every row."</string>
-    <string name="lbl_table_empty" formatted="false">"No rows to show"</string>
-    <string name="lbl_diagnostics" formatted="false">Diagnostics</string>
-    <string name="lbl_storage_breakdown" formatted="false">Storage breakdown</string>
-    <string name="lbl_command_palette" formatted="false">Command palette</string>
-    <string name="widget_title" formatted="false">EverythingMoe shortcuts</string>
-    <string name="widget_home" formatted="false">Home</string>
-    <string name="widget_files" formatted="false">Files</string>
-    <string name="widget_downloads" formatted="false">Downloads</string>
-    <string name="widget_toolbox" formatted="false">Toolbox</string>
-    <string name="lbl_output_device" formatted="false">Output: %1$s</string>
-    <string name="lbl_sync_backup_view" formatted="false">Back up and view in Google Photos</string>
+<?xml version="1.0" encoding="utf-8"?>
+
+<resources>
+
+    <!-- The launcher label; build.ps1 rewrites this value for the lite flavour. -->
+
+    <string name="app_name">EverythingMoe</string>
+
+    <string name="cd_back">Back</string>
+
+    <string name="cd_close">Close</string>
+
+    <string name="cd_more">More options</string>
+
+    <string name="cd_home">Home</string>
+
+    <string name="cd_reload">Reload</string>
+
+    <string name="cd_favourite">Favourite</string>
+
+    <string name="shortcut_downloads">Download manager</string>
+
+    <string name="shortcut_downloads_long">Open Download manager</string>
+
+    <string name="shortcut_toolbox">Offline Toolbox</string>
+
+    <string name="shortcut_toolbox_long">Open Offline Toolbox</string>
+
+
+
+    <!-- Screen labels, generated from the shared Ui.label texts. -->
+
+    <string name="lbl_sym_2190" formatted="false">"←"</string>
+
+    <string name="lbl_ads_trackers" formatted="false">"Ads &amp; trackers"</string>
+
+    <string name="lbl_what_the_block_lists" formatted="false">"What the block lists stop"</string>
+
+    <string name="lbl_app_security" formatted="false">"App security"</string>
+
+    <string name="lbl_the_lock_before_the" formatted="false">"The lock, before the directory opens"</string>
+
+    <string name="lbl_sym_203a" formatted="false">"›"</string>
+
+    <string name="lbl_backup_sync" formatted="false">"Backup &amp; sync"</string>
+
+    <string name="lbl_one_encrypted_file_for" formatted="false">"One encrypted file for everything you kept"</string>
+
+    <string name="lbl_sym_22ee" formatted="false">"⋮"</string>
+
+    <string name="lbl_sym_d7" formatted="false">"×"</string>
+
+    <string name="lbl_sym_ff0b" formatted="false">"＋"</string>
+
+    <string name="lbl_private_dns_vpn" formatted="false">"Private DNS &amp; VPN"</string>
+
+    <string name="lbl_app_only_dns_and" formatted="false">"App-only DNS and Cloudflare WARP"</string>
+
+    <string name="lbl_phone_private_dns_is" formatted="false">"Phone Private DNS is on"</string>
+
+    <string name="lbl_open_phone_network_settings" formatted="false">"Open phone network settings"</string>
+
+    <string name="lbl_how_private_dns_works" formatted="false">"How private DNS works"</string>
+
+    <string name="lbl_downloads" formatted="false">"Downloads"</string>
+
+    <string name="lbl_media_downloader" formatted="false">"Media downloader"</string>
+
+    <string name="lbl_sym_blank" formatted="false">""</string>
+
+    <string name="lbl_speed" formatted="false">"Speed"</string>
+
+    <string name="lbl_delete" formatted="false">"Delete"</string>
+
+    <string name="lbl_remove" formatted="false">"Remove"</string>
+
+    <string name="lbl_google_drive" formatted="false">"Google Drive"</string>
+
+    <string name="lbl_finishing_the_connection" formatted="false">"Finishing the connection..."</string>
+
+    <string name="lbl_equalizer" formatted="false">"Equalizer"</string>
+
+    <string name="lbl_reset" formatted="false">"Reset"</string>
+
+    <string name="lbl_sound_effects" formatted="false">"Sound effects"</string>
+
+    <string name="lbl_preset" formatted="false">"Preset"</string>
+
+    <string name="lbl_12_db" formatted="false">"+12 dB"</string>
+
+    <string name="lbl_12_db_2" formatted="false">"-12 dB"</string>
+
+    <string name="lbl_virtualizer" formatted="false">"Virtualizer"</string>
+
+    <string name="lbl_change" formatted="false">"Change"</string>
+
+    <string name="lbl_the_block_settings_in" formatted="false">"The block settings in full"</string>
+
+    <string name="lbl_18" formatted="false">"18+"</string>
+
+    <string name="lbl_extensions" formatted="false">"Extensions"</string>
+
+    <string name="lbl_stylesheets_that_reshape_pages" formatted="false">"Stylesheets that reshape pages"</string>
+
+    <string name="lbl_run_extensions" formatted="false">"Run extensions"</string>
+
+    <string name="lbl_your_own_selectors_and" formatted="false">"Your own selectors and the full block settings"</string>
+
+    <string name="lbl_nothing_matches" formatted="false">"Nothing matches"</string>
+
+    <string name="lbl_new_file" formatted="false">"＋  New file"</string>
+
+    <string name="lbl_pdf_word_excel_and" formatted="false">"PDF, Word, Excel and more are hidden"</string>
+
+    <string name="lbl_turn_on_all_files" formatted="false">"Turn on all files access"</string>
+
+    <string name="lbl_save" formatted="false">"Save"</string>
+
+    <string name="lbl_enter_archive_password" formatted="false">"Enter archive password"</string>
+
+    <string name="lbl_new_folder" formatted="false">"New folder"</string>
+
+    <string name="lbl_all_files_access_is" formatted="false">"All files access is off"</string>
+
+    <string name="lbl_open_privacy_settings" formatted="false">"Open Privacy settings"</string>
+
+    <string name="lbl_use_system_folder_picker" formatted="false">"Use system folder picker"</string>
+
+    <string name="lbl_show_every_folder_and" formatted="false">"Show every folder and file"</string>
+
+    <string name="lbl_allow_all_files_access" formatted="false">"Allow all files access"</string>
+
+    <string name="lbl_select_all" formatted="false">"Select all"</string>
+
+    <string name="lbl_none" formatted="false">"None"</string>
+
+    <string name="lbl_cancel" formatted="false">"Cancel"</string>
+
+    <string name="lbl_no_folders_inside_here" formatted="false">"No folders inside here"</string>
+
+    <string name="lbl_sym_2715" formatted="false">"✕"</string>
+
+    <string name="lbl_connect_google" formatted="false">"Connect Google"</string>
+
+    <string name="lbl_the_account_you_pick" formatted="false">"The account you pick becomes the profile"</string>
+
+    <string name="lbl_switch" formatted="false">"Switch"</string>
+
+    <string name="lbl_use_this_account" formatted="false">"Use this account"</string>
+
+    <string name="lbl_another" formatted="false">"Another"</string>
+
+    <string name="lbl_google_password_manager" formatted="false">"Google Password Manager"</string>
+
+    <string name="lbl_sign_out" formatted="false">"Sign out"</string>
+
+    <string name="lbl_opening_google_password_manager" formatted="false">"Opening Google Password Manager…"</string>
+
+    <string name="lbl_no_passwords_here" formatted="false">"No passwords here"</string>
+
+    <string name="lbl_connect_google_account" formatted="false">"Connect Google account"</string>
+
+    <string name="lbl_google_did_not_open" formatted="false">"Google did not open"</string>
+
+    <string name="lbl_try_again" formatted="false">"Try again"</string>
+
+    <string name="lbl_open_in_chrome" formatted="false">"Open in Chrome"</string>
+
+    <string name="lbl_long_press_a_category" formatted="false">"Long-press a category to swap it with another"</string>
+
+    <string name="lbl_files" formatted="false">"Files"</string>
+
+    <string name="lbl_folder" formatted="false">"Folder"</string>
+
+    <string name="lbl_this_folder_is_empty" formatted="false">"This folder is empty"</string>
+
+    <string name="lbl_pick_a_folder_with" formatted="false">"Pick a folder with Android"</string>
+
+    <string name="lbl_media" formatted="false">"Media"</string>
+
+    <string name="lbl_let_the_app_read" formatted="false">"Let the app read your media"</string>
+
+    <string name="lbl_allow_access" formatted="false">"Allow access"</string>
+
+    <string name="lbl_or_browse_a_folder" formatted="false">"Or browse a folder instead"</string>
+
+    <string name="lbl_this_file_is_no" formatted="false">"This file is no longer on the phone"</string>
+
+    <string name="lbl_new_playlist" formatted="false">"+  New playlist"</string>
+
+    <string name="lbl_all_storage" formatted="false">"←  All storage"</string>
+
+    <string name="lbl_all_folders" formatted="false">"←  All folders"</string>
+
+    <string name="lbl_sym_25a4" formatted="false">"▤"</string>
+
+    <string name="lbl_browse_a_folder" formatted="false">"Browse a folder"</string>
+
+    <string name="lbl_no_storage_to_read" formatted="false">"No storage to read on this device"</string>
+
+    <string name="lbl_let_the_app_see" formatted="false">"Let the app see your media"</string>
+
+    <string name="lbl_rooms" formatted="false">"ROOMS"</string>
+
+    <string name="lbl_allow_access_to_see" formatted="false">"Allow access to see what is on the phone."</string>
+
+    <string name="lbl_sym_2713" formatted="false">"✓"</string>
+
+    <string name="lbl_close" formatted="false">"Close"</string>
+
+    <string name="lbl_now_playing" formatted="false">"Now playing"</string>
+
+    <string name="lbl_0_00" formatted="false">"0:00"</string>
+
+    <string name="lbl_offline_toolbox" formatted="false">"Offline Toolbox"</string>
+
+    <string name="lbl_549_browser_tools_kept" formatted="false">"549 browser tools, kept on this phone"</string>
+
+    <string name="lbl_how_it_works" formatted="false">"How it works"</string>
+
+    <string name="lbl_549_tools_on_this" formatted="false">"549 tools · on this phone, no internet needed"</string>
+
+    <string name="lbl_sym_2302" formatted="false">"⌂"</string>
+
+    <string name="lbl_sym_21bb" formatted="false">"↻"</string>
+
+    <string name="lbl_pdf_tools" formatted="false">"PDF tools"</string>
+
+    <string name="lbl_pick_a_tool_a" formatted="false">"Pick a tool. A new PDF is saved in Download/EverythingMoe."</string>
+
+    <string name="lbl_edit_photo" formatted="false">"Edit photo"</string>
+
+    <string name="lbl_the_original_is_kept" formatted="false">"The original is kept"</string>
+
+    <string name="lbl_no_photos_in_reach" formatted="false">"No photos in reach"</string>
+
+    <string name="lbl_sym_2665_fe0e" formatted="false">"♥︎"</string>
+
+    <string name="lbl_sort" formatted="false">"Sort"</string>
+
+    <string name="lbl_player_settings" formatted="false">"Player settings"</string>
+
+    <string name="lbl_profiles" formatted="false">"Profiles"</string>
+
+    <string name="lbl_the_name_and_picture" formatted="false">"The name and picture this app shows for you"</string>
+
+    <string name="lbl_sign_out_of_google" formatted="false">"Sign out of Google"</string>
+
+    <string name="lbl_connect_google_account_2" formatted="false">"Connect Google Account"</string>
+
+    <string name="lbl_edit_profile" formatted="false">"Edit profile"</string>
+
+    <string name="lbl_only_this_app_sees" formatted="false">"Only this app sees these"</string>
+
+    <string name="lbl_remove_photo" formatted="false">"Remove photo"</string>
+
+    <string name="lbl_save_changes" formatted="false">"Save changes"</string>
+
+    <string name="lbl_settings" formatted="false">"Settings"</string>
+
+    <string name="lbl_every_switch_in_the" formatted="false">"Every switch, in the section it belongs to"</string>
+
+    <string name="lbl_clear" formatted="false">"Clear"</string>
+
+    <string name="lbl_storage_and_cache" formatted="false">"Storage and cache"</string>
+
+    <string name="lbl_space_used_by_the" formatted="false">"Space used by the app and what can be cleared"</string>
+
+    <string name="lbl_calculating" formatted="false">"Calculating…"</string>
+
+    <string name="lbl_theme_manager" formatted="false">"Theme manager"</string>
+
+    <string name="lbl_the_colours_of_every" formatted="false">"The colours of every screen"</string>
+
+    <string name="lbl_anime" formatted="false">"Anime"</string>
+
+    <string name="lbl_109_sites" formatted="false">"109 sites"</string>
+
+    <string name="lbl_tool_manager" formatted="false">"Tool manager"</string>
+
+    <string name="lbl_each_tool_has_its" formatted="false">"Each tool has its own window"</string>
+
+    <string name="lbl_tools" formatted="false">"Tools"</string>
+
+    <string name="lbl_catalog_options_and_utilities" formatted="false">"Catalog options and utilities"</string>
+
+    <string name="lbl_more_tools_are_on" formatted="false">"More tools are on the way."</string>
+
+    <string name="lbl_each_new_utility_will" formatted="false">"Each new utility will be listed here as it lands."</string>
+
+    <string name="lbl_torrent_file" formatted="false">"Torrent file"</string>
+
+    <string name="lbl_reading_the_torrent" formatted="false">"Reading the torrent…"</string>
+
+    <string name="lbl_download_this_torrent" formatted="false">"Download this torrent"</string>
+
+    <string name="lbl_open_download_manager" formatted="false">"Open Download manager"</string>
+
+    <string name="lbl_files_2" formatted="false">"FILES"</string>
+
+    <string name="lbl_chosen_folder" formatted="false">"Chosen folder"</string>
+
+    <string name="lbl_up_one_folder" formatted="false">"←  Up one folder"</string>
+
+    <string name="lbl_nothing_playable_in_this" formatted="false">"Nothing playable in this folder"</string>
+
+    <string name="lbl_userscripts" formatted="false">"Userscripts"</string>
+
+    <string name="lbl_curated_third_party_scripts" formatted="false">"Curated third-party scripts. Nothing installs until you tap one."</string>
+
+    <string name="lbl_install_one_from_the" formatted="false">"Install one from the first table, or add your own from a URL."</string>
+
+    <string name="lbl_locked" formatted="false">"Locked"</string>
+
+    <string name="lbl_wi_fi_file_transfer" formatted="false">"Wi-Fi file transfer"</string>
+
+    <string name="lbl_open_this_address_in" formatted="false">"Open this address in a browser on the same Wi-Fi"</string>
+
+    <string name="lbl_starting_the_server" formatted="false">"Starting the server..."</string>
+
+    <string name="lbl_copy_address" formatted="false">"Copy address"</string>
+
+    <string name="lbl_refresh" formatted="false">"Refresh"</string>
+
+    <string name="lbl_install_from_file" formatted="false">"Install from file"</string>
+
+    <string name="lbl_ask_where_to_save" formatted="false">"Ask where to save"</string>
+
+    <string name="lbl_ask_where_to_save_sub" formatted="false">"Pick the place for each file the toolbox saves"</string>
+
+    <string name="lbl_space_203a_space" formatted="false">" › "</string>
+
+    <string name="lbl_bullet" formatted="false">"•  "</string>
+
+    <string name="lbl_turn_on" formatted="false">"Turn on"</string>
+
+    <string name="lbl_ffmpeg" formatted="false">"FFmpeg"</string>
+
+    <string name="lbl_this_build_carries_its" formatted="false">"This build carries its own decoder"</string>
+
+    <string name="lbl_list_pack" formatted="false">"List pack"</string>
+
+    <string name="lbl_update_available" formatted="false">"Update available"</string>
+
+    <string name="lbl_saved_to" formatted="false">"Saved to %1$s"</string>
+
+    <string name="lbl_downloads_empty" formatted="false">"Nothing here yet. Tap a download button on a page and the file lands here with its progress."</string>
+
+    <string name="lbl_show_more_files" formatted="false">"Show %1$d more files"</string>
+
+    <string name="lbl_logo_progress" formatted="false">"%1$d of %2$d logos"</string>
+
+    <string name="lbl_arrow_link" formatted="false">"→  %1$s"</string>
+
+    <string name="lbl_profile_name_hint" formatted="false">"Leave it empty to go back to %1$s. A connected Google account fills this in only while you have not written a name yourself."</string>
+
+    <string name="lbl_incoming_folder" formatted="false">"Incoming folder: %1$s"</string>
+
+    <string name="lbl_at_handle" formatted="false">"@%1$s"</string>
+
+    <string name="lbl_extract_all_to" formatted="false">"Extract all to %1$s"</string>
+
+    <string name="lbl_and_more_entries" formatted="false">"… and %1$d more entries"</string>
+
+    <string name="lbl_and_more_files" formatted="false">"… and %1$d more files"</string>
+
+    <string name="lbl_userscripts_sub" formatted="false">"Tampermonkey style scripts, kept apart from the stylesheet extensions"</string>
+
+    <string name="lbl_userscripts_note" formatted="false">"Tampermonkey style scripts with GM_setValue, GM_addStyle, @match, @require and @run-at. Rows marked 18+ only run on adult sites."</string>
+
+    <string name="lbl_ads_note" formatted="false">"Tracking, ad and cosmetic lists are read from the app's own files through Blocker. Nothing leaves the phone."</string>
+
+    <string name="lbl_lock_note" formatted="false">"The lock is a convenience: it keeps someone who picks up the phone out of the app. The PIN, the pattern and the recovery code are kept as salted hashes, never as text, and the fingerprint never leaves the phone."</string>
+
+    <string name="lbl_backup_note" formatted="false">"Settings, favourites, history, the profile picture, playlists, media favourites, the order of categories and sites, the reading positions and marks kept for documents, and the offline call profile, blocked list, chat history and attachments up to 16 MB. The app lock, PIN and pattern are never written, and neither is the Google session: after a restore, connect the account again for the picture and the password screen. Google Drive keeps its copy in the EverythingMoe folder of your Drive, so back up and restore work from the Drive card alone, with no passphrase."</string>
+
+    <string name="lbl_backup_last_try" formatted="false">"Last try: %1$s"</string>
+
+    <string name="lbl_dns_strict_note" formatted="false">"Android is using %1$s for every network, even for VPNs. EverythingMoe's DNS-over-HTTPS mode cannot use its own DNS until the phone's Private DNS is turned off. Full VPN (Cloudflare WARP) below still works with it on. Open your phone's network settings and set Private DNS to Off (or Automatic), then come back here. This does not change other apps' DNS."</string>
+
+    <string name="lbl_dns_warp_note" formatted="false">"Routes all internet traffic from EverythingMoe (every website and download) through Cloudflare WARP. Other apps are not included and stay on the phone's normal connection. Works even when the phone's Private DNS is set to a hostname. Android asks for VPN permission the first time; the key icon appears in the status bar while it is on."</string>
+
+    <string name="lbl_dns_mode_note" formatted="false">"Private DNS sends EverythingMoe's website lookups to Cloudflare or Google over an encrypted HTTPS connection instead of using the phone's normal DNS. Only this app uses the tunnel; other apps keep the phone's DNS. Only DNS lookups go through the local VPN; browsing and downloads still use your normal connection. Android asks for VPN permission the first time, and the key icon appears in the status bar while it is on. Full VPN (WARP) and Private DNS replace each other: turning one on turns the other off."</string>
+
+    <string name="lbl_dns_hint" formatted="false">"Other apps keep the phone's normal DNS while this is on. If a site still does not load, try the other provider or turn on Full VPN (WARP), which routes all of this app's traffic and can reach sites blocked on the local network. Turning on another VPN may replace this one. If your phone's own Private DNS is set to a hostname, set it to Off first for DNS mode; WARP works either way."</string>
+
+    <string name="lbl_eq_note" formatted="false">"Effects run on the sound this app is playing. The phone may have fewer bands than the ten shown; each slider is then spread over the nearest band the phone really has."</string>
+
+    <string name="lbl_ext_note" formatted="false">"Android WebView cannot load Chrome extensions (.crx), so uBlock Origin Lite and Tampermonkey cannot be installed as extensions here. This app provides the same jobs natively, each in its own window of the tool manager: the ad and tracker lists under Ads &amp; trackers, the stylesheet extensions under Extensions, and the Tampermonkey style userscript engine with the GM_* API under Userscripts."</string>
+
+    <string name="lbl_exttools_note" formatted="false">"The built in cosmetic filters are added to every page as one stylesheet, so empty frames and leftover banners go away without the page being read twice."</string>
+
+    <string name="lbl_exttools_where" formatted="false">"Ad and tracker blocking now lives under Ads &amp; trackers in the tool manager. Userscripts have their own window."</string>
+
+    <string name="lbl_fv_select_hint" formatted="false">"Select text or a line, then tap ✎ to mark it. Tap Save to write the file; auto-save writes it after a pause too."</string>
+
+    <string name="lbl_fv_zip_hint" formatted="false">"Tap a file inside to open it here without extracting the whole archive."</string>
+
+    <string name="lbl_files_access_note" formatted="false">"Android lists only photos, videos and music here until this app has All files access. Tap the button to turn it on and allow it once, and every document on the phone shows up here."</string>
+
+    <string name="lbl_fb_off_note" formatted="false">"This folder browser walks the whole disk only after you turn it on in Settings → Privacy → All files access. In the meantime the Files screen can open folders with Android's system folder picker, with no broad permission."</string>
+
+    <string name="lbl_fb_perm_note" formatted="false">"Android hides most folders from an app until it has All files access. Allow it once and this phone and the card show every folder and every file, even empty ones."</string>
+
+    <string name="lbl_gc_note" formatted="false">"Signing in above is all it takes: the account you pick becomes the profile"</string>
+
+    <string name="lbl_gp_note" formatted="false">"Saved passwords belong to the Google Account. Connect an account and Google itself will show them here, straight from your account — this app never copies or stores a password."</string>
+
+    <string name="lbl_gp_page_note" formatted="false">"The page did not load here. It can still be opened in Chrome, where Google Password Manager lives as well."</string>
+
+    <string name="lbl_media_perm_note" formatted="false">"Android keeps video and music behind a permission. Grant it and every file on this phone appears here, newest first."</string>
+
+    <string name="lbl_media_note" formatted="false">"Photos, videos and audio stay on the phone. The app only reads the files Android shows it."</string>
+
+    <string name="lbl_views_folder_note" formatted="false">"Android hides PDF, Word and other folders from this browser until all files access is on. Turn it on to see every folder and to move, copy and rename files."</string>
+
+    <string name="lbl_profile_anon_note" formatted="false">"The app works the same anonymously. Connecting an account only fills in the name and the picture, and it never replaces a name or a photo you set yourself."</string>
+
+    <string name="lbl_themes_note" formatted="false">"The mode and the effect change here and on every other screen as soon as one is picked, and the next launch opens in them."</string>
+
+    <string name="lbl_torrent_tracker_note" formatted="false">"This torrent has no udp or http tracker, so peers cannot be found from here."</string>
+
+    <string name="lbl_tree_open_mark" formatted="false">"▸  %1$s"</string>
+
+    <string name="lbl_wifi_note" formatted="false">"The page shows the files on this phone. Tap a file to download it. Use Send a file on the page to upload from the other device; received files land in Incoming and show in the Files room. The server stops when you leave this screen, and anyone on the same Wi-Fi with the address can open it."</string>
+
+    <string name="lbl_ffmpeg_code" formatted="false">"FFmpegKit.execute(\"-i in.mkv -vn -c:a aac out.m4a\");\nFFprobeKit.getMediaInformation(\"in.mkv\");"</string>
+
+    <string name="lbl_show_as_table" formatted="false">"Show as table"</string>
+
+    <string name="lbl_show_as_text" formatted="false">"Show as text"</string>
+
+    <string name="lbl_table_cut" formatted="false">"Showing the first %1$d rows and %2$d columns. Edits still save every row."</string>
+
+    <string name="lbl_table_empty" formatted="false">"No rows to show"</string>
+
+    <string name="lbl_diagnostics" formatted="false">Diagnostics</string>
+
+    <string name="lbl_storage_breakdown" formatted="false">Storage breakdown</string>
+
+    <string name="lbl_command_palette" formatted="false">Command palette</string>
+
+    <string name="widget_title" formatted="false">EverythingMoe shortcuts</string>
+
+    <string name="widget_home" formatted="false">Home</string>
+
+    <string name="widget_files" formatted="false">Files</string>
+
+    <string name="widget_downloads" formatted="false">Downloads</string>
+
+    <string name="widget_toolbox" formatted="false">Toolbox</string>
+
+    <string name="lbl_output_device" formatted="false">Output: %1$s</string>
+
+    <string name="lbl_sync_backup_view" formatted="false">Back up and view in Google Photos</string>
+
     <string name="lbl_sync_backup_short" formatted="false">Back up in Google Photos</string>
 
     <!-- v1.209: Quick tools and assistant, Wake on LAN and network scan. -->
@@ -356,4 +584,147 @@
     <string name="ai_pilot_waited" formatted="false">Waited %1$d s.</string>
     <string name="ai_scan_found" formatted="false">Found %1$d: %2$s</string>
     <string name="ai_scan_timeout">The scan is still running. Open Tools &gt; Quick tools &amp; assistant to see the results.</string>
-</resources>
+    <string name="cd_ai">AI</string>
+    <string name="ul_brand">ULTRON</string>
+    <string name="ul_standalone">Standalone</string>
+    <string name="ul_linked">Linked to my PC</string>
+    <string name="ul_tap_core">Tap the core to talk</string>
+    <string name="ul_good_morning">Good morning, %1$s</string>
+    <string name="ul_good_afternoon">Good afternoon, %1$s</string>
+    <string name="ul_good_evening">Good evening, %1$s</string>
+    <string name="ul_hint_no_key">Add a free AI key in Settings, then ask me anything.</string>
+    <string name="ul_hint_ready">Ask me anything, or tap the core to talk.</string>
+    <string name="ul_hint_pilot">Pilot is on. I can tap and type on your phone.</string>
+    <string name="ul_chip_see">Ask about what you see</string>
+    <string name="ul_chip_pilot">Pilot: I use your phone</string>
+    <string name="ul_ask">Ask Ultron</string>
+    <string name="ul_main_chat">Main chat</string>
+    <string name="ul_new_chat">New chat</string>
+    <string name="ul_tab_chat">Chat</string>
+    <string name="ul_tab_activity">Activity</string>
+    <string name="ul_tab_pc">My PC</string>
+    <string name="ul_chat_empty">Your chats with Ultron show up here.</string>
+    <string name="ul_activity_empty">No actions yet. Things Ultron does on your phone show up here.</string>
+    <string name="ul_chat_rename">Rename chat</string>
+    <string name="ul_chat_rename_hint">Chat name</string>
+    <string name="ul_rename">Rename</string>
+    <string name="ul_thinking">Thinking…</string>
+    <string name="ul_listening">Listening…</string>
+    <string name="ul_mic_permission">Allow microphone access to talk to Ultron.</string>
+    <string name="ul_mic_missing">No speech input on this phone.</string>
+    <string name="ul_voice_error">Speech input failed.</string>
+    <string name="ul_look_now">Look: %1$s</string>
+    <string name="ul_pilot_off">Pilot is off. Turn on the accessibility service in phone Settings first.</string>
+    <string name="ul_camera_missing">No camera app found.</string>
+    <string name="ul_settings">Settings</string>
+    <string name="ul_ai_keys">AI and keys</string>
+    <string name="ul_add_free_key">Add a free key</string>
+    <string name="ul_keys_count">%1$d keys</string>
+    <string name="ul_your_pc">Your PC</string>
+    <string name="ul_pc_not_linked">Not linked yet</string>
+    <string name="ul_voice_language">Voice and language</string>
+    <string name="ul_conversation">Conversation</string>
+    <string name="ul_look_theme">Look and theme</string>
+    <string name="ul_support">Support Ultron</string>
+    <string name="ul_support_sub">Ultron is free. Help keep it going</string>
+    <string name="ul_about">About and help</string>
+    <string name="ul_version">Version %1$s</string>
+    <string name="ul_keys_note">Free ones take turns when one is busy. A paid one is used only while you switch it on, and it then answers first.</string>
+    <string name="ul_provider_openrouter">OpenRouter</string>
+    <string name="ul_provider_nvidia">NVIDIA</string>
+    <string name="ul_provider_google">Google</string>
+    <string name="ul_provider_claude">Claude</string>
+    <string name="ul_provider_openai">OpenAI</string>
+    <string name="ul_free">Free</string>
+    <string name="ul_paid">Paid</string>
+    <string name="ul_add_a_key">Add a key</string>
+    <string name="ul_key_saved">Key saved</string>
+    <string name="ul_provider_state">%1$s · %2$s</string>
+    <string name="ul_gemma">Gemma on this phone</string>
+    <string name="ul_gemma_sub">Private and free, no key. 2.5 GB</string>
+    <string name="ul_another_ai">Another AI</string>
+    <string name="ul_another_ai_sub">Any service with an OpenAI-style address</string>
+    <string name="ul_use_paid">Use this paid AI</string>
+    <string name="ul_key_dialog">%1$s key</string>
+    <string name="ul_paste_key">Paste the key</string>
+    <string name="ul_save">Save</string>
+    <string name="ul_cancel">Cancel</string>
+    <string name="ul_remove_key">Remove key</string>
+    <string name="ul_model_edit">Model: %1$s</string>
+    <string name="ul_model_hint">Model name</string>
+    <string name="ul_gemma_info">This build does not carry the 2.5 GB Gemma model inside the app. Use Another AI with a local server address such as http://127.0.0.1:8080/v1, or add a free key above.</string>
+    <string name="ul_open_another">Open Another AI</string>
+    <string name="ul_custom_title">Another AI</string>
+    <string name="ul_custom_note">Any service with an OpenAI-style address. Local models use http:// on this phone or your Wi-Fi.</string>
+    <string name="ul_custom_name">Name</string>
+    <string name="ul_custom_name_hint">For example: LM Studio</string>
+    <string name="ul_custom_address">Address</string>
+    <string name="ul_custom_address_hint">https://host/v1</string>
+    <string name="ul_custom_key">Key (not needed for a local server)</string>
+    <string name="ul_custom_key_hint">Key</string>
+    <string name="ul_custom_saved">Saved</string>
+    <string name="ul_custom_missing">Add the address first.</string>
+    <string name="ul_pc_how">On your PC, open Ultron, then Settings, Phone, Pair my phone. Scan the code it shows.</string>
+    <string name="ul_pc_scan">Scan the QR code</string>
+    <string name="ul_pc_scan_info">QR scanning is not in this build. Tap Type it in instead and enter the address and code shown on your PC. The PC should run an OpenAI-style server.</string>
+    <string name="ul_pc_type_in">Type it in instead</string>
+    <string name="ul_pc_address">Address (OpenAI-style)</string>
+    <string name="ul_pc_address_hint">http://192.168.0.5:8080/v1</string>
+    <string name="ul_pc_code">Code (if your PC shows one)</string>
+    <string name="ul_pc_code_hint">Code</string>
+    <string name="ul_pc_link">Link</string>
+    <string name="ul_pc_unlink">Unlink</string>
+    <string name="ul_pc_off_note">Without the PC, Ultron needs a free AI key or Gemma on this phone.</string>
+    <string name="ul_pc_missing">Add the address of your PC first.</string>
+    <string name="ul_lang_speak">Language you speak</string>
+    <string name="ul_voice">Voice</string>
+    <string name="ul_male">Male</string>
+    <string name="ul_female">Female</string>
+    <string name="ul_speed">Speaking speed</string>
+    <string name="ul_wake">Say “Ultron” to start</string>
+    <string name="ul_wake_sub">Follow-ups within 30 seconds don’t need it</string>
+    <string name="ul_wake_info">Wake-word listening is not active in this build. Tap the orb or the mic button to talk.</string>
+    <string name="ul_lang_en_in">English (India)</string>
+    <string name="ul_lang_en_us">English (US)</string>
+    <string name="ul_lang_en_gb">English (UK)</string>
+    <string name="ul_lang_bn">বাংলা (Bangla)</string>
+    <string name="ul_lang_hi">हिन्दी (Hindi)</string>
+    <string name="ul_replies">Replies</string>
+    <string name="ul_short">Short</string>
+    <string name="ul_detailed">Detailed</string>
+    <string name="ul_replies_word">replies</string>
+    <string name="ul_calls_you">Ultron calls you</string>
+    <string name="ul_calls_you_hint">sir</string>
+    <string name="ul_who_made">Who made it, when someone asks</string>
+    <string name="ul_who_made_hint">Your name</string>
+    <string name="ul_local_note">Stays on this phone.</string>
+    <string name="ul_default_look">Your default look</string>
+    <string name="ul_look_neural">Neural orb</string>
+    <string name="ul_look_neural_sub">The red orb that reacts to everything. Ultron’s own</string>
+    <string name="ul_look_web">Web orb</string>
+    <string name="ul_look_web_sub">A glowing web. Lighter, for older phones</string>
+    <string name="ul_look_humanoid">Humanoid</string>
+    <string name="ul_look_humanoid_sub">The hologram, full screen</string>
+    <string name="ul_look_note">Ultron opens with this one. Say “humanoid mode” or “orb mode”, or tap the figure at the top, to change it for now.</string>
+    <string name="ul_colour">Colour</string>
+    <string name="ul_colour_red">Ultron red</string>
+    <string name="ul_colour_blue">Blue</string>
+    <string name="ul_colour_cyan">Cyan</string>
+    <string name="ul_colour_pink">Pink</string>
+    <string name="ul_colour_amber">Amber</string>
+    <string name="ul_colour_green">Green</string>
+    <string name="ul_colour_purple">Purple</string>
+    <string name="ul_support_heading">Ultron is free. Help keep it going.</string>
+    <string name="ul_support_body">Ultron is free and has no ads. The best way to help is to share it with a friend or send a bug report from the project page.</string>
+    <string name="ul_support_note">Nothing is charged here and no donation is collected.</string>
+    <string name="ul_about_what_title">What Ultron can do</string>
+    <string name="ul_about_what">Talk or type. It can also use phone commands: torch, volume, timer, alarm, open an app, scan the network and Wake on LAN. With Pilot on, it can tap, swipe, type, scroll, go back, go home and open recents.</string>
+    <string name="ul_about_help_title">Talk to it</string>
+    <string name="ul_about_help">Tap the orb or the red mic button and speak, or type in the Ask Ultron bar. Free replies come from the free keys you add. A linked PC or a paid key that you switch on answers first.</string>
+    <string name="ul_about_agent_title">Pilot (accessibility)</string>
+    <string name="ul_about_agent">Pilot needs the accessibility service. Turn it on in phone Settings, Accessibility, and Ultron can work the phone for you.</string>
+    <string name="ul_about_privacy_title">Your data</string>
+    <string name="ul_about_privacy">Chats, keys and settings stay on this phone. Keys are sealed with the phone keystore.</string>
+    <string name="ul_custom_model_label">Model</string>
+</resources>
+

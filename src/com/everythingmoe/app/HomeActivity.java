@@ -174,6 +174,15 @@ public class HomeActivity extends Activity {
                 });
         pills.addView(call, iconSlot(8));
 
+        ImageView ai = icon(R.drawable.ic_ai, Ui.RED, getString(R.string.cd_ai),
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        startActivity(new Intent(HomeActivity.this, AiHomeActivity.class));
+                    }
+                });
+        pills.addView(ai, iconSlot(8));
+
         ImageView settings = icon(R.drawable.ic_settings, Ui.TEXT, "Settings",
                 new View.OnClickListener() {
                     @Override

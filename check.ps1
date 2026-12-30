@@ -759,10 +759,14 @@ $managerUiV1210 = Get-Content (Join-Path $app "ManagerUi.java") -Raw
 $settingsV1210 = Get-Content (Join-Path $app "SettingsActivity.java") -Raw
 $manifestV1210 = Get-Content (Join-Path $root "AndroidManifest.xml") -Raw
 Assert-True ($managerUiV1210 -match 'static final String AI = "ai"' -and $settingsV1210 -match 'ManagerUi\.AI' -and $settingsV1210 -match 'AiManagerActivity\.class') "Settings has an AI manager row with its own symbol"
-Assert-True ($aiManagerV1210 -match 'FloatingAiService' -and $aiManagerV1210 -match 'AiChatActivity\.class' -and $aiManagerV1210 -match 'ACTION_ACCESSIBILITY_SETTINGS' -and $aiManagerV1210 -match 'ACTION_MANAGE_OVERLAY_PERMISSION' -and $aiManagerV1210 -match 'AiConfig\.setApiKey' -and $aiManagerV1210 -match 'AiConfig\.setEndpoint') "the AI manager controls the bubble, the agent, chat and the engine"
+$toolsV1210 = Get-Content (Join-Path $app "ToolsActivity.java") -Raw
+$aiHomeV1211 = Get-Content (Join-Path $app "AiHomeActivity.java") -Raw
+$aiKeysV1211 = Get-Content (Join-Path $app "AiKeys.java") -Raw
+$aiChatsV1211 = Get-Content (Join-Path $app "AiChats.java") -Raw
+Assert-True ($toolsV1210 -match 'FloatingAiService' -and $toolsV1210 -match 'AiChatActivity\.class' -and $toolsV1210 -match 'ACTION_MANAGE_OVERLAY_PERMISSION' -and $aiHomeV1211 -match 'ACTION_ACCESSIBILITY_SETTINGS' -and $aiKeysV1211 -match 'SecretBox\.seal') "the AI tools control the bubble, the agent, chat and the keys"
 Assert-True ($aiConfigV1210 -match 'SecretBox\.seal' -and $aiConfigV1210 -match 'apiKey' -and $aiConfigV1210 -match 'PilotService\.connected\(\)') "the AI key is sealed and the system prompt lists the agent commands only when connected"
 Assert-True ($aiClientV1210 -match 'chat/completions' -and $aiClientV1210 -match 'Authorization' -and $aiClientV1210 -match 'postLocalHttp' -and $aiClientV1210 -match 'isSiteLocalAddress') "the AI client calls OpenAI-compatible endpoints and allows plain HTTP only for a local server"
-Assert-True ($aiChatV1210 -match 'AiActions\.run' -and $aiChatV1210 -match 'AiClient\.complete' -and $aiChatV1210 -match 'Commands\.aiCommand' -and $aiChatV1210 -match 'ai_chat\.json') "the chat runs local commands first, then the AI, and saves history"
+Assert-True ($aiChatV1210 -match 'AiActions\.run' -and $aiChatV1210 -match 'AiClient\.complete' -and $aiChatV1210 -match 'Commands\.aiCommand' -and $aiChatsV1211 -match 'ai_chats\.json') "the chat runs local commands first, then the AI, and saves history"
 Assert-True ($floatingV1210 -match 'TYPE_APPLICATION_OVERLAY' -and $floatingV1210 -match 'startForeground\(13' -and $floatingV1210 -match 'AiChat\.send' -and $floatingV1210 -match 'SpeechRecognizer\.createSpeechRecognizer' -and $floatingV1210 -match 'tts\.speak') "the floating bubble chats, listens and speaks from an overlay"
 Assert-True ($aiChatUiV1210 -match 'AiChat\.send' -and $aiChatUiV1210 -match 'RecognizerIntent\.ACTION_RECOGNIZE_SPEECH' -and ($aiChatUiV1210 -notmatch 'AudioRecord')) "the chat screen sends text and voice through AiChat"
 Assert-True ($pilotV1210 -match 'extends AccessibilityService' -and $pilotV1210 -match 'dispatchGesture' -and $pilotV1210 -match 'GLOBAL_ACTION_BACK' -and $pilotV1210 -match 'ACTION_SET_TEXT' -and $aiActionsV1210 -match 'PilotService\.run') "the optional agent performs gestures and text input on request"
@@ -776,6 +780,29 @@ Assert-True ((@($needV1210 | Where-Object { $namesV1210 -notcontains $_ })).Coun
 Assert-True ($testText -match 'Commands\.parse\("tap 500 800"\)' -and $testText -match 'Commands\.aiCommand') "tests cover the agent commands and the AI CMD line"
 $systemBarsV1210 = Get-Content (Join-Path $app "SystemBars.java") -Raw
 Assert-True ($systemBarsV1210 -match 'WindowInsets\.Type\.ime\(\)' -and $systemBarsV1210 -match 'Math\.max\(bars\.bottom, ime\.bottom\)') "SystemBars keeps typing fields above the keyboard under edge-to-edge"
+
+
+# v1.211: Ultron-style AI home and settings
+$homeV1211 = Get-Content (Join-Path $app "HomeActivity.java") -Raw
+$aiSettingsV1211 = Get-Content (Join-Path $app "AiSettingsActivity.java") -Raw
+$aiManagerV1211 = Get-Content (Join-Path $app "AiManagerActivity.java") -Raw
+$aiClientV1211 = Get-Content (Join-Path $app "AiClient.java") -Raw
+$ultronUiV1211 = Get-Content (Join-Path $app "UltronUi.java") -Raw
+$manifestV1211 = Get-Content (Join-Path $root "AndroidManifest.xml") -Raw
+Assert-True ($homeV1211 -match 'ic_ai' -and $homeV1211.IndexOf('ic_ai') -gt $homeV1211.IndexOf('ic_call') -and $homeV1211.IndexOf('ic_ai') -lt $homeV1211.IndexOf('ic_settings') -and $homeV1211 -match 'AiHomeActivity\.class') "Home has the AI icon between Offline calls and Settings"
+Assert-True ($aiHomeV1211 -match 'OrbView' -and $aiHomeV1211 -match 'ul_tap_core' -and $aiHomeV1211 -match 'ul_chip_see' -and $aiHomeV1211 -match 'ul_chip_pilot' -and $aiHomeV1211 -match 'ul_ask' -and $aiHomeV1211 -match 'AiChat\.send' -and $aiHomeV1211 -match 'RecognizerIntent\.ACTION_RECOGNIZE_SPEECH' -and $aiHomeV1211 -match 'ul_tab_activity' -and $aiHomeV1211 -match 'ul_tab_pc') "the AI home has the orb, greeting, chips, Ask bar, chat sheet and voice"
+Assert-True ($aiManagerV1211 -match 'ul_ai_keys' -and $aiManagerV1211 -match 'ul_your_pc' -and $aiManagerV1211 -match 'ul_voice_language' -and $aiManagerV1211 -match 'ul_conversation' -and $aiManagerV1211 -match 'ul_look_theme' -and $aiManagerV1211 -match 'ul_support' -and $aiManagerV1211 -match 'ul_about' -and $aiManagerV1211 -notmatch 'AiChatActivity') "the AI manager matches the Ultron Settings page"
+Assert-True ($aiSettingsV1211 -match 'AiKeys\.setKey' -and $aiSettingsV1211 -match 'AiKeys\.setCustom' -and $aiSettingsV1211 -match 'AiKeys\.linkPc' -and $aiSettingsV1211 -match 'AiConfig\.setLook' -and $aiSettingsV1211 -match 'AiConfig\.setColour' -and $aiSettingsV1211 -match 'AiConfig\.setLanguage' -and $aiSettingsV1211 -match 'AiConfig\.setVoiceSpeedPercent' -and $aiSettingsV1211 -match 'AiConfig\.setDetailed') "the Ultron settings pages save keys, PC link, voice, conversation and look"
+Assert-True ($aiKeysV1211 -match 'SecretBox\.seal' -and $aiKeysV1211 -match 'OPENROUTER' -and $aiKeysV1211 -match 'NVIDIA' -and $aiKeysV1211 -match 'CLAUDE' -and $aiKeysV1211 -match 'OPENAI' -and $aiKeysV1211 -match 'custom_endpoint') "AI keys cover the five providers and Another AI, sealed with the keystore"
+Assert-True ($aiClientV1211 -match 'buildOrder' -and $aiClientV1211 -match 'callAnthropic' -and $aiClientV1211 -match 'x-api-key' -and $aiClientV1211 -match 'last_ok') "free AI providers rotate, paid ones answer first when switched on, and Claude uses its own format"
+Assert-True ($aiChatsV1211 -match 'ai_chats\.json' -and $aiChatsV1211 -match 'ai_activity\.json' -and $ultronUiV1211 -match 'static final int RED' -and $aiHomeV1211 -match 'drawNeural' -and $aiHomeV1211 -match 'drawWeb' -and $aiHomeV1211 -match 'drawHumanoid') "chats, activity and the three orb looks are stored and drawn"
+Assert-True ($manifestV1211 -match 'AiHomeActivity' -and $manifestV1211 -match 'AiSettingsActivity') "the AI home and settings pages are registered"
+$stringsV1211 = [xml](Get-Content (Join-Path $root "res/values/strings.xml") -Raw)
+$namesV1211 = @($stringsV1211.resources.string | ForEach-Object { $_.name })
+$bnV1211 = [xml](Get-Content (Join-Path $root "res/values-bn/strings.xml") -Raw)
+$bnNamesV1211 = @($bnV1211.resources.string | ForEach-Object { $_.name })
+$needV1211 = @("ul_ai_keys", "ul_your_pc", "ul_voice_language", "ul_conversation", "ul_look_theme", "ul_gemma", "ul_another_ai", "ul_tap_core", "ul_chip_see", "ul_chip_pilot", "ul_ask", "ul_tab_activity", "ul_tab_pc", "ul_look_neural", "ul_look_web", "ul_look_humanoid", "ul_support_heading", "ul_about_what", "ul_custom_title", "ul_pc_how")
+Assert-True ((@($needV1211 | Where-Object { $namesV1211 -notcontains $_ })).Count -eq 0 -and (@($needV1211 | Where-Object { $bnNamesV1211 -notcontains $_ })).Count -eq 0) "v1.211 Ultron strings exist in English and Bangla"
 
 if ($failed -gt 0) {
     Write-Host "$failed check(s) failed" -ForegroundColor Red
