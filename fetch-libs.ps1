@@ -44,6 +44,8 @@ $pins = @{
     "xz-1.13.jar" = "f70ae2e4063c125d2eba65752e166445239162ba8f0cdc60230a08c1b6902e2c"
     # PdfBox-Android reads text, forms, passwords and page boxes in PDFs (Apache 2.0).
     "pdfbox-android-2.0.27.0.aar" = "30277f879cfd571db2a137582c95516a0d4ea6778e945519bc58ca93d57d88c7"
+    # ZXing core reads QR codes from camera frames and images (Apache 2.0). Used by PC pairing.
+    "zxing-core-3.5.3.jar" = "8d8064c1636fdaef7189dd9055c7d59950a8940a12f2293956446ec3c109fd82"
     # bundletool builds the .aab for Google Play (build.ps1 -AppBundle). It lives in
     # tools/ rather than libs/ so it never lands in the app's class path.
     "bundletool-all-1.18.1.jar" = "675786493983787ffa11550bdb7c0715679a44e1643f3ff980a529e9c822595c"

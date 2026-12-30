@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="com.everythingmoe.app"
-        android:versionCode="212"
-        android:versionName="1.211">
+        android:versionCode="213"
+        android:versionName="1.212">
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />
@@ -212,6 +212,20 @@
             android:exported="false"
             android:label="Ultron"
             android:windowSoftInputMode="adjustResize"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|uiMode" />
+
+        <activity
+            android:name="com.everythingmoe.app.GemmaActivity"
+            android:exported="false"
+            android:label="Gemma on this phone"
+            android:windowSoftInputMode="adjustResize"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|uiMode" />
+
+        <activity
+            android:name="com.everythingmoe.app.QrScanActivity"
+            android:exported="false"
+            android:label="Scan the QR code"
+            android:screenOrientation="portrait"
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|uiMode" />
 
         <activity

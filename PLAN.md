@@ -125,9 +125,13 @@ third-party dependency, no Gradle and no change to the storage layer (section 0)
   `AiSettingsActivity` pages: AI and keys (`AiKeys`, OpenRouter/NVIDIA/Google/Claude/OpenAI,
   Another AI), Your PC link, Voice and language, Conversation, Look and theme, Support,
   About. `AiClient` rotates free providers and adds the Claude message format.
-- **v1.212: local media server and web dashboard.** Extend the Wi-Fi share server with
+- **v1.212 (done): PC QR pairing and Gemma model manager.** `QrScanActivity` (Camera2
+  preview + ZXing core, pinned in fetch-libs) scans the PC QR and links `PcLink`; the
+  Gemma page (`GemmaActivity`) downloads or picks a GGUF model with progress and space
+  checks and connects a local runtime server (Termux `llama-server` attempt + probe).
+- **v1.213: local media server and web dashboard.** Extend the Wi-Fi share server with
   folder streaming (HTTP Range), a dashboard page with a token link and browser playback.
-- **v1.213: camera monitor and routines.** Motion-triggered photo capture saved in
+- **v1.214: camera monitor and routines.** Motion-triggered photo capture saved in
   Download/EverythingMoe, plus scheduled briefs (battery, storage, alarms) on the dashboard.
 - **Later:** on-device AI pack from a user-installed model file (no model inside the APK),
   step-by-step shortcuts, more agent actions, chat history sync in Backup & sync.

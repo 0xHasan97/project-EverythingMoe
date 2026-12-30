@@ -40,15 +40,21 @@ $sources = @(
     (Join-Path $app "ZipAes.java"),
     (Join-Path $app "CallUtil.java"),
     (Join-Path $app "Commands.java"),
+    (Join-Path $app "PcLink.java"),
+    (Join-Path $app "Gemma.java"),
     (Join-Path $tests "MediaFiles.java"),
     (Join-Path $tests "TestMain.java")
 )
-$compileArgs = @("-d", $out) + $sources
+$zxingJar = Join-Path $root "libs/zxing-core-3.5.3.jar"
+if (-not (Test-Path $zxingJar)) {
+    & (Join-Path $root "fetch-libs.ps1") -ProjectDir $root
+}
+$compileArgs = @("-d", $out, "-cp", $zxingJar) + $sources
 & $javacCmd.Source @compileArgs
 if ($LASTEXITCODE -ne 0) {
     throw "tests did not compile"
 }
-$runArgs = @("-cp", $out, "com.everythingmoe.app.TestMain")
+$runArgs = @("-cp", "$out;$zxingJar", "com.everythingmoe.app.TestMain")
 & $javaCmd.Source @runArgs
 if ($LASTEXITCODE -ne 0) {
     throw "tests failed"

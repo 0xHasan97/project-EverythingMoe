@@ -331,6 +331,45 @@ public final class TestMain {
         check("0123".equals(CallUtil.voiceAmps("voice_12_0123_999.m4a")), "call voiceAmps");
         check("fresh.jpg".equals(CallUtil.unique(dir, "fresh.jpg").getName()), "call unique free name");
         check("note-2.txt".equals(CallUtil.unique(dir, "note.txt").getName()), "call unique adds -2");
+
+        // v1.212: PC link QR decode and parse, Gemma helpers.
+        String qrText = "{\"endpoint\":\"http://192.168.0.5:8080/v1\",\"code\":\"123456\"}";
+        com.google.zxing.common.BitMatrix matrix = new com.google.zxing.qrcode.QRCodeWriter()
+                .encode(qrText, com.google.zxing.BarcodeFormat.QR_CODE, 1, 1);
+        int modules = matrix.getWidth();
+        int scale = 8;
+        int qrSize = modules * scale;
+        int[] qrPixels = new int[qrSize * qrSize];
+        byte[] qrYuv = new byte[qrSize * qrSize];
+        for (int qy = 0; qy < qrSize; qy++) {
+            for (int qx = 0; qx < qrSize; qx++) {
+                boolean dark = matrix.get(qx / scale, qy / scale);
+                qrPixels[qy * qrSize + qx] = dark ? 0xFF000000 : 0xFFFFFFFF;
+                qrYuv[qy * qrSize + qx] = (byte) (dark ? 0 : 255);
+            }
+        }
+        check(qrText.equals(PcLink.decodeRgb(qrPixels, qrSize, qrSize)), "QR decode from an image");
+        check(qrText.equals(PcLink.decodeYuv(qrYuv, qrSize, qrSize)), "QR decode from camera luma");
+        PcLink.Link fromJson = PcLink.parse(qrText);
+        check(fromJson != null && "http://192.168.0.5:8080/v1".equals(fromJson.host)
+                && "123456".equals(fromJson.code), "PC link from JSON");
+        PcLink.Link fromUrl = PcLink.parse("http://192.168.0.9:9000?code=abcd");
+        check(fromUrl != null && "http://192.168.0.9:9000/v1".equals(fromUrl.host)
+                && "abcd".equals(fromUrl.code), "PC link from a URL adds /v1 and reads the code");
+        PcLink.Link fromQuery = PcLink.parse(
+                "ultron://pair?endpoint=http%3A%2F%2F10.0.0.2%3A7000%2Fv1&code=PAIR42");
+        check(fromQuery != null && "http://10.0.0.2:7000/v1".equals(fromQuery.host)
+                && "PAIR42".equals(fromQuery.code), "PC link from query parameters");
+        check(PcLink.parse("hello world") == null, "PC link needs an address");
+        check(Gemma.fits(1024L * 1024 * 1024, 806058496L)
+                && !Gemma.fits(900L * 1024 * 1024, 806058496L), "Gemma space check keeps a buffer");
+        check("llama-server -m \"/x/y.gguf\" --host 127.0.0.1 --port 8081"
+                .equals(Gemma.serverCommand("/x/y.gguf", 8081)), "Gemma server command");
+        check("8081".equals(String.valueOf(Gemma.portOf("http://127.0.0.1:8081/v1")))
+                && "http://127.0.0.1:8081/v1/models".equals(Gemma.modelsUrl("http://127.0.0.1:8081/v1")),
+                "Gemma endpoint helpers");
+        check("google_gemma-3-1b-it-Q4_K_M.gguf".equals(Gemma.fileName(Gemma.MODELS[0].url)),
+                "Gemma model file name");
         existing.delete();
         dir.delete();
 

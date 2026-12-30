@@ -58,6 +58,9 @@ final class AiClient {
                 list.add(id);
             }
         }
+        if (AiKeys.configured(context, AiKeys.GEMMA)) {
+            list.add(AiKeys.GEMMA);
+        }
         String lastOk = context.getSharedPreferences("ai_assistant", Context.MODE_PRIVATE)
                 .getString("last_ok", "");
         int start = 0;

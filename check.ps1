@@ -804,6 +804,36 @@ $bnNamesV1211 = @($bnV1211.resources.string | ForEach-Object { $_.name })
 $needV1211 = @("ul_ai_keys", "ul_your_pc", "ul_voice_language", "ul_conversation", "ul_look_theme", "ul_gemma", "ul_another_ai", "ul_tap_core", "ul_chip_see", "ul_chip_pilot", "ul_ask", "ul_tab_activity", "ul_tab_pc", "ul_look_neural", "ul_look_web", "ul_look_humanoid", "ul_support_heading", "ul_about_what", "ul_custom_title", "ul_pc_how")
 Assert-True ((@($needV1211 | Where-Object { $namesV1211 -notcontains $_ })).Count -eq 0 -and (@($needV1211 | Where-Object { $bnNamesV1211 -notcontains $_ })).Count -eq 0) "v1.211 Ultron strings exist in English and Bangla"
 
+
+# v1.212: PC QR scanner and Gemma model manager
+$qrV1212 = Get-Content (Join-Path $app "QrScanActivity.java") -Raw
+$pcLinkV1212 = Get-Content (Join-Path $app "PcLink.java") -Raw
+$gemmaV1212 = Get-Content (Join-Path $app "Gemma.java") -Raw
+$gemmaUiV1212 = Get-Content (Join-Path $app "GemmaActivity.java") -Raw
+$aiKeysV1212 = Get-Content (Join-Path $app "AiKeys.java") -Raw
+$aiSettingsV1212 = Get-Content (Join-Path $app "AiSettingsActivity.java") -Raw
+$manifestV1212 = Get-Content (Join-Path $root "AndroidManifest.xml") -Raw
+$fetchLibsV1212 = Get-Content (Join-Path $root "fetch-libs.ps1") -Raw
+Assert-True ($fetchLibsV1212 -match '"zxing-core-3\.5\.3\.jar"\s*=\s*"[0-9a-f]{64}"') "fetch-libs pins ZXing core for QR codes"
+Assert-True ($pcLinkV1212 -match 'com\.google\.zxing' -and $pcLinkV1212 -match 'PlanarYUVLuminanceSource' -and $pcLinkV1212 -match 'RGBLuminanceSource' -and $pcLinkV1212 -match 'PURE_BARCODE' -and $pcLinkV1212 -match 'static Link parse\(') "PcLink decodes QR codes from camera frames and images and parses PC links"
+Assert-True ($qrV1212 -match 'CameraManager' -and $qrV1212 -match 'ImageReader\.newInstance' -and $qrV1212 -match 'YUV_420_888' -and $qrV1212 -match 'PcLink\.decodeYuv' -and $qrV1212 -match 'PcLink\.decodeRgb' -and $qrV1212 -match 'ACTION_OPEN_DOCUMENT' -and $qrV1212 -match 'AiKeys\.linkPc' -and $qrV1212 -match 'ScanOverlay') "the QR scanner has a Camera2 preview, image picking, a scan overlay and PC linking"
+Assert-True ($aiSettingsV1212 -match 'QrScanActivity\.class' -and $aiSettingsV1212 -match 'GemmaActivity\.class' -and $aiSettingsV1212 -notmatch 'ul_pc_scan_info') "Your PC opens the scanner and the Gemma row opens the Gemma page"
+Assert-True ($gemmaV1212 -match 'huggingface\.co' -and $gemmaV1212 -match 'static boolean fits' -and $gemmaV1212 -match 'BUFFER' -and $gemmaV1212 -match 'llama-server' -and $gemmaV1212 -match 'modelsUrl' -and $gemmaV1212 -match 'portOf') "Gemma helpers cover models, the space buffer, the server command and the probe URL"
+Assert-True ($gemmaUiV1212 -match 'HttpURLConnection' -and $gemmaUiV1212 -match 'ProgressBar' -and $gemmaUiV1212 -match 'isGguf' -and $gemmaUiV1212 -match 'StatFs' -and $gemmaUiV1212 -match 'AiKeys\.setGemmaModel' -and $gemmaUiV1212 -match 'AiKeys\.setGemmaReady' -and $gemmaUiV1212 -match 'RUN_COMMAND' -and $gemmaUiV1212 -match 'ACTION_OPEN_DOCUMENT' -and $gemmaUiV1212 -match 'Download/EverythingMoe/Gemma') "the Gemma page downloads or picks a GGUF model with progress, checks space, and tests a local server"
+Assert-True ($aiKeysV1212 -match 'static final String GEMMA' -and $aiKeysV1212 -match 'gemmaModelReady' -and $aiKeysV1212 -match 'gemmaReady' -and $aiClientV1211 -match 'AiKeys\.GEMMA') "Gemma is a first-class AI provider after the paid ones"
+Assert-True ($manifestV1212 -match 'QrScanActivity' -and $manifestV1212 -match 'GemmaActivity') "the QR scanner and Gemma pages are registered"
+$stringsV1212 = [xml](Get-Content (Join-Path $root "res/values/strings.xml") -Raw)
+$namesV1212 = @($stringsV1212.resources.string | ForEach-Object { $_.name })
+$bnV1212 = [xml](Get-Content (Join-Path $root "res/values-bn/strings.xml") -Raw)
+$bnNamesV1212 = @($bnV1212.resources.string | ForEach-Object { $_.name })
+$needV1212 = @("qr_hint", "qr_pick", "qr_no_camera", "qr_no_code", "qr_no_link", "qr_link_title", "gm_note", "gm_download", "gm_pick", "gm_not_gguf", "gm_no_space_title", "gm_state_ready", "gm_start_test", "gm_start_help", "gm_copy_command", "gm_footer")
+Assert-True ((@($needV1212 | Where-Object { $namesV1212 -notcontains $_ })).Count -eq 0 -and (@($needV1212 | Where-Object { $bnNamesV1212 -notcontains $_ })).Count -eq 0) "v1.212 scanner and Gemma strings exist in English and Bangla"
+$modelsV1212 = @(Get-ChildItem (Join-Path $root "src") -Recurse -Include *.gguf,*.litertlm,*.task,*.bin -ErrorAction SilentlyContinue)
+Assert-True ($modelsV1212.Count -eq 0) "no model weights are inside the APK sources"
+$runnerV1212 = Get-Content (Join-Path $root "run-tests.ps1") -Raw
+Assert-True ($runnerV1212 -match 'PcLink\.java' -and $runnerV1212 -match 'Gemma\.java' -and $runnerV1212 -match 'zxing-core-3\.5\.3\.jar') "tests compile PcLink and Gemma with the ZXing core jar"
+Assert-True ($testText -match 'PcLink\.decodeRgb' -and $testText -match 'PcLink\.parse' -and $testText -match 'Gemma\.fits' -and $testText -match 'Gemma\.serverCommand') "tests cover the QR decode, PC link parsing and Gemma helpers"
+
 if ($failed -gt 0) {
     Write-Host "$failed check(s) failed" -ForegroundColor Red
     exit 1

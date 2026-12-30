@@ -1,6 +1,7 @@
 package com.everythingmoe.app;
 
 import android.app.Activity;
+import android.content.Intent;
 import android.content.res.ColorStateList;
 import android.os.Bundle;
 import android.text.Editable;
@@ -221,23 +222,19 @@ public class AiSettingsActivity extends Activity {
         addCard(providers, 14);
 
         LinearLayout more = UltronUi.card(this);
+        String gemmaSub;
+        if (AiKeys.gemmaModelReady(this)) {
+            gemmaSub = getString(AiKeys.gemmaReady(this)
+                    ? R.string.gm_state_ready_short : R.string.gm_model_ready_short);
+        } else {
+            gemmaSub = getString(R.string.ul_gemma_sub);
+        }
         LinearLayout gemma = UltronUi.listRow(this, R.drawable.ic_ai,
-                getString(R.string.ul_gemma), getString(R.string.ul_gemma_sub), true);
+                getString(R.string.ul_gemma), gemmaSub, true);
         gemma.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                Pop.of(AiSettingsActivity.this)
-                        .heading(getString(R.string.ul_gemma))
-                        .body(getString(R.string.ul_gemma_info))
-                        .action(getString(R.string.ul_open_another), UltronUi.RED, new Runnable() {
-                            @Override
-                            public void run() {
-                                page = PAGE_CUSTOM;
-                                build();
-                            }
-                        })
-                        .action(getString(R.string.ul_cancel), UltronUi.DIM, null)
-                        .show();
+                startActivity(new Intent(AiSettingsActivity.this, GemmaActivity.class));
             }
         });
         more.addView(gemma);
@@ -369,18 +366,7 @@ public class AiSettingsActivity extends Activity {
             scan.setOnClickListener(new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
-                    Pop.of(AiSettingsActivity.this)
-                            .heading(getString(R.string.ul_pc_scan))
-                            .body(getString(R.string.ul_pc_scan_info))
-                            .action(getString(R.string.ul_pc_type_in), UltronUi.RED, new Runnable() {
-                                @Override
-                                public void run() {
-                                    showPcFields = true;
-                                    build();
-                                }
-                            })
-                            .action(getString(R.string.ul_cancel), UltronUi.DIM, null)
-                            .show();
+                    startActivity(new Intent(AiSettingsActivity.this, QrScanActivity.class));
                 }
             });
             LinearLayout.LayoutParams scanLp = new LinearLayout.LayoutParams(

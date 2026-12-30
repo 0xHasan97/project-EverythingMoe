@@ -21,6 +21,7 @@ final class AiKeys {
     static final String[] PAID = {CLAUDE, OPENAI};
     static final String[] ALL = {OPENROUTER, NVIDIA, GOOGLE, CLAUDE, OPENAI};
 
+    static final String GEMMA = "gemma";
     static final String PC = "pc";
 
     private static final String PREFS = "ai_assistant";
@@ -54,6 +55,9 @@ final class AiKeys {
         if (PC.equals(id)) {
             return pcHost(context);
         }
+        if (GEMMA.equals(id)) {
+            return gemmaEndpoint(context);
+        }
         return "";
     }
 
@@ -83,6 +87,9 @@ final class AiKeys {
     }
 
     static String model(Context context, String id) {
+        if (GEMMA.equals(id)) {
+            return gemmaModel(context);
+        }
         String value = prefs(context).getString("model_" + id, "");
         return value == null || value.trim().length() == 0 ? defaultModel(id) : value.trim();
     }
@@ -161,6 +168,9 @@ final class AiKeys {
         if (PC.equals(id)) {
             return pcLinked(context) && pcHost(context).length() > 0;
         }
+        if (GEMMA.equals(id)) {
+            return gemmaReady(context) && gemmaModelReady(context);
+        }
         return key(context, id).length() > 0;
     }
 
@@ -168,7 +178,7 @@ final class AiKeys {
         if (AiKeys.configured(context, CUSTOM)) {
             return true;
         }
-        if (AiKeys.configured(context, PC)) {
+        if (AiKeys.configured(context, PC) || AiKeys.configured(context, GEMMA)) {
             return true;
         }
         for (String id : ALL) {
@@ -203,6 +213,12 @@ final class AiKeys {
                 first = context.getString(R.string.ul_your_pc);
             }
         }
+        if (configured(context, GEMMA)) {
+            count++;
+            if (first.length() == 0) {
+                first = context.getString(R.string.ul_gemma);
+            }
+        }
         if (count == 0) {
             return context.getString(R.string.ul_add_free_key);
         }
@@ -231,6 +247,9 @@ final class AiKeys {
         if (CUSTOM.equals(id)) {
             String custom = prefs(context).getString("custom_name", "").trim();
             return custom.length() == 0 ? context.getString(R.string.ul_another_ai) : custom;
+        }
+        if (GEMMA.equals(id)) {
+            return context.getString(R.string.ul_gemma);
         }
         return context.getString(R.string.ul_your_pc);
     }
@@ -281,6 +300,75 @@ final class AiKeys {
                 .putString("pc_host", cleanHost)
                 .putString("pc_code", cleanCode)
                 .apply();
+    }
+
+    // ---------------------------------------------------------------- Gemma on this phone
+
+    static String gemmaPath(Context context) {
+        return prefs(context).getString("gemma_path", "").trim();
+    }
+
+    static String gemmaName(Context context) {
+        return prefs(context).getString("gemma_name", "").trim();
+    }
+
+    static long gemmaSize(Context context) {
+        return prefs(context).getLong("gemma_size", 0L);
+    }
+
+    static boolean gemmaModelReady(Context context) {
+        String path = gemmaPath(context);
+        return path.length() > 0 && new java.io.File(path).length() > 0;
+    }
+
+    static void setGemmaModel(Context context, String path, String name, long size) {
+        prefs(context).edit()
+                .putString("gemma_path", path == null ? "" : path)
+                .putString("gemma_name", name == null ? "" : name)
+                .putLong("gemma_size", size)
+                .putBoolean("gemma_ready", false)
+                .apply();
+    }
+
+    static void clearGemmaModel(Context context) {
+        prefs(context).edit()
+                .remove("gemma_path").remove("gemma_name").remove("gemma_size")
+                .putBoolean("gemma_ready", false)
+                .apply();
+    }
+
+    static String gemmaEndpoint(Context context) {
+        String value = prefs(context).getString("gemma_endpoint", "");
+        return value == null || value.trim().length() == 0 ? Gemma.DEFAULT_ENDPOINT : value.trim();
+    }
+
+    static void setGemmaEndpoint(Context context, String value) {
+        String clean = value == null ? "" : value.trim();
+        prefs(context).edit()
+                .putString("gemma_endpoint", clean.length() == 0 ? Gemma.DEFAULT_ENDPOINT : clean)
+                .apply();
+    }
+
+    static String gemmaModel(Context context) {
+        return gemmaModelName(context);
+    }
+
+    static String gemmaModelName(Context context) {
+        String value = prefs(context).getString("gemma_model", "");
+        return value == null || value.trim().length() == 0 ? "gemma" : value.trim();
+    }
+
+    static void setGemmaModelName(Context context, String value) {
+        String clean = value == null ? "" : value.trim();
+        prefs(context).edit().putString("gemma_model", clean.length() == 0 ? "gemma" : clean).apply();
+    }
+
+    static boolean gemmaReady(Context context) {
+        return prefs(context).getBoolean("gemma_ready", false);
+    }
+
+    static void setGemmaReady(Context context, boolean value) {
+        prefs(context).edit().putBoolean("gemma_ready", value).apply();
     }
 
     static void unlinkPc(Context context) {
