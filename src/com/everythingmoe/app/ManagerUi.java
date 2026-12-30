@@ -30,6 +30,7 @@ final class ManagerUi {
     static final String STORAGE = "storage";
     static final String BACKUP = "backup";
     static final String CALL = "call";
+    static final String AI = "ai";
 
     private ManagerUi() {
     }
@@ -68,6 +69,9 @@ final class ManagerUi {
         }
         if (CALL.equals(id)) {
             return "\uD83D\uDCDE";
+        }
+        if (AI.equals(id)) {
+            return "\uD83E\uDD16";
         }
         return "\u25CF";
     }

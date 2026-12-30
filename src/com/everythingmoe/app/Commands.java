@@ -13,17 +13,25 @@ final class Commands {
     enum Kind {
         TORCH_ON, TORCH_OFF, TORCH_TOGGLE,
         VOLUME_UP, VOLUME_DOWN, VOLUME_SET,
-        BATTERY, TIMER, ALARM, OPEN_APP, WAKE, SCAN, HELP, UNKNOWN
+        BATTERY, TIMER, ALARM, OPEN_APP, WAKE, SCAN, HELP, UNKNOWN,
+        PILOT_TAP, PILOT_SWIPE, PILOT_SCROLL, PILOT_BACK, PILOT_HOME, PILOT_RECENTS,
+        PILOT_TYPE, PILOT_WAIT
     }
 
     static final class Command {
         final Kind kind;
         final int value;
+        final int value2;
         final String text;
 
         Command(Kind kind, int value, String text) {
+            this(kind, value, 0, text);
+        }
+
+        Command(Kind kind, int value, int value2, String text) {
             this.kind = kind;
             this.value = value;
+            this.value2 = value2;
             this.text = text == null ? "" : text;
         }
     }
@@ -40,6 +48,9 @@ final class Commands {
     private static final Pattern CLOCK_AT = Pattern.compile("\\bat\\s+(\\d{1,2})\\b");
     private static final Pattern MAC_IN_TEXT = Pattern.compile(
             "[0-9a-f]{2}(?:[:.\\- ]?[0-9a-f]{2}){5}");
+    private static final Pattern TAP_PATTERN = Pattern.compile("\\b(?:tap|click) (\\d{1,5}) (\\d{1,5})\\b");
+    private static final Pattern SWIPE_PATTERN = Pattern.compile(
+            "\\b(?:swipe|drag) (\\d{1,5}) (\\d{1,5}) (\\d{1,5}) (\\d{1,5})\\b");
 
     private Commands() {
     }
@@ -58,6 +69,13 @@ final class Commands {
         if (norm.equals("help") || norm.equals("commands") || norm.startsWith("what can you do")
                 || norm.startsWith("what can i say") || norm.startsWith("list commands")) {
             return new Command(Kind.HELP, 0, "");
+        }
+
+        if (norm.startsWith("type ") || norm.startsWith("write ")) {
+            String body = norm.substring(norm.indexOf(' ') + 1).trim();
+            if (body.length() > 0) {
+                return new Command(Kind.PILOT_TYPE, 0, body);
+            }
         }
 
         Matcher macMatcher = MAC_IN_TEXT.matcher(norm);
@@ -113,6 +131,37 @@ final class Commands {
             return new Command(minutes >= 0 ? Kind.ALARM : Kind.UNKNOWN, minutes, "alarm");
         }
 
+        Matcher tap = TAP_PATTERN.matcher(norm);
+        if (tap.find()) {
+            return new Command(Kind.PILOT_TAP, Integer.parseInt(tap.group(1)),
+                    Integer.parseInt(tap.group(2)), "");
+        }
+        Matcher swipe = SWIPE_PATTERN.matcher(norm);
+        if (swipe.find()) {
+            return new Command(Kind.PILOT_SWIPE, 0, swipe.group(1) + " " + swipe.group(2)
+                    + " " + swipe.group(3) + " " + swipe.group(4));
+        }
+        if (norm.equals("scroll down") || norm.equals("scroll up") || norm.equals("scroll")) {
+            return new Command(Kind.PILOT_SCROLL, 0, norm.equals("scroll up") ? "up" : "down");
+        }
+        if (norm.equals("back") || norm.equals("go back")) {
+            return new Command(Kind.PILOT_BACK, 0, "");
+        }
+        if (norm.equals("home") || norm.equals("go home")) {
+            return new Command(Kind.PILOT_HOME, 0, "");
+        }
+        if (norm.equals("recents") || norm.equals("recent apps") || norm.equals("show recent apps")) {
+            return new Command(Kind.PILOT_RECENTS, 0, "");
+        }
+        if (norm.startsWith("wait ")) {
+            int wait = firstNumber(norm);
+            if (wait > 0) {
+                boolean millis = norm.contains("ms") || norm.contains("millisecond");
+                return new Command(Kind.PILOT_WAIT,
+                        (int) Math.min(millis ? wait : (long) wait * 1000L, 30000L), "");
+            }
+        }
+
         if ((norm.contains("scan") && (norm.equals("scan") || norm.contains("network")
                 || hasWord(norm, "lan") || hasWord(norm, "wifi") || norm.contains("devices")))
                 || norm.contains("find devices") || norm.contains("who is on")) {
@@ -139,7 +188,26 @@ final class Commands {
     static String help() {
         return "Try: torch on, torch off, volume up, volume down, volume 50, mute, battery, "
                 + "timer 5 minutes, alarm 7:30, open camera, scan network, "
-                + "wake aa:bb:cc:dd:ee:ff.";
+                + "wake aa:bb:cc:dd:ee:ff. With the accessibility agent on: "
+                + "tap 500 800, swipe 500 1200 500 400, scroll down, type hello, back, home, wait 2.";
+    }
+
+    /** The command text after a "CMD:" line in an AI reply, or null when there is none. */
+    static String aiCommand(String reply) {
+        if (reply == null) {
+            return null;
+        }
+        String[] lines = reply.split("\\r?\\n");
+        for (String line : lines) {
+            String trimmed = line.trim();
+            if (trimmed.regionMatches(true, 0, "CMD:", 0, 4)) {
+                String command = trimmed.substring(4).trim();
+                if (command.length() > 0) {
+                    return command;
+                }
+            }
+        }
+        return null;
     }
 
     /** Returns aa:bb:cc:dd:ee:ff for a MAC written with : - . or spaces, else null. */

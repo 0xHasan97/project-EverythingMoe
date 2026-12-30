@@ -234,8 +234,11 @@ final class SystemBars implements View.OnApplyWindowInsetsListener {
         if (Build.VERSION.SDK_INT >= 30) {
             android.graphics.Insets bars = insets.getInsets(
                     WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
+            android.graphics.Insets ime = insets.getInsets(WindowInsets.Type.ime());
             top = bars.top;
-            bottom = bars.bottom;
+            // Under edge-to-edge the window is not resized for the keyboard, so the page
+            // keeps the typing field above the keys by taking the larger bottom inset.
+            bottom = Math.max(bars.bottom, ime.bottom);
             left = bars.left;
             right = bars.right;
         } else {

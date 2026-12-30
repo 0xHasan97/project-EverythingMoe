@@ -463,14 +463,28 @@ public class AssistantActivity extends Activity {
     }
 
     private void wakeFromField() {
-        String clean = Commands.normalizeMac(mac.getText().toString());
+        final String clean = Commands.normalizeMac(mac.getText().toString());
         if (clean == null) {
             wakeStatus.setText(R.string.assistant_wake_fail);
             return;
         }
-        boolean ok = NetTools.wakeOnLan(this, clean);
-        wakeStatus.setText(ok ? getString(R.string.assistant_reply_wake_ok, clean)
-                : getString(R.string.assistant_wake_fail));
+        wakeStatus.setText(R.string.assistant_wake_sending);
+        Bg.io(new Runnable() {
+            @Override
+            public void run() {
+                final boolean ok = NetTools.wakeOnLan(AssistantActivity.this, clean);
+                runOnUiThread(new Runnable() {
+                    @Override
+                    public void run() {
+                        if (isFinishing() || wakeStatus == null) {
+                            return;
+                        }
+                        wakeStatus.setText(ok ? getString(R.string.assistant_reply_wake_ok, clean)
+                                : getString(R.string.assistant_wake_fail));
+                    }
+                });
+            }
+        });
     }
 
     private void runCommandFromField() {
@@ -546,10 +560,32 @@ public class AssistantActivity extends Activity {
                 break;
             }
             case WAKE: {
-                boolean ok = NetTools.wakeOnLan(this, parsed.text);
-                reply = ok ? getString(R.string.assistant_reply_wake_ok, parsed.text)
-                        : getString(R.string.assistant_wake_fail);
-                break;
+                final String target = parsed.text;
+                if (commandStatus != null) {
+                    commandStatus.setText(R.string.assistant_wake_sending);
+                    commandStatus.setVisibility(View.VISIBLE);
+                }
+                Bg.io(new Runnable() {
+                    @Override
+                    public void run() {
+                        final boolean ok = NetTools.wakeOnLan(AssistantActivity.this, target);
+                        final String text = ok ? getString(R.string.assistant_reply_wake_ok, target)
+                                : getString(R.string.assistant_wake_fail);
+                        runOnUiThread(new Runnable() {
+                            @Override
+                            public void run() {
+                                if (isFinishing()) {
+                                    return;
+                                }
+                                if (wakeStatus != null) {
+                                    wakeStatus.setText(text);
+                                }
+                                showReply(text);
+                            }
+                        });
+                    }
+                });
+                return;
             }
             case SCAN: {
                 startScan();
@@ -659,6 +695,8 @@ public class AssistantActivity extends Activity {
                             scanStatus.setText(R.string.assistant_scan_fail);
                         } else if (count == 0) {
                             scanStatus.setText(R.string.assistant_scan_empty);
+                        } else if (count == 1) {
+                            scanStatus.setText(R.string.assistant_reply_scan_done_one);
                         } else {
                             scanStatus.setText(getString(R.string.assistant_reply_scan_done, count));
                         }

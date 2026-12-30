@@ -276,6 +276,8 @@
     <string name="assistant_scanning">Scanning…</string>
     <string name="assistant_scan_fail">No Wi-Fi or LAN address to scan.</string>
     <string name="assistant_reply_scan_done" formatted="false">%1$d devices found.</string>
+    <string name="assistant_reply_scan_done_one">1 device found.</string>
+    <string name="assistant_wake_sending">Sending magic packet…</string>
     <string name="assistant_scan_empty">No devices with open ports found.</string>
     <string name="assistant_device_row" formatted="false">%1$s · port %2$d</string>
     <string name="assistant_reply_wake_ok" formatted="false">Magic packet sent to %1$s.</string>
@@ -287,4 +289,71 @@
     <string name="assistant_mac_hint">MAC address (aa:bb:cc:dd:ee:ff)</string>
     <string name="assistant_wake">Wake</string>
     <string name="assistant_scan">Scan network</string>
+
+    <!-- v1.210: AI manager, floating assistant, chat and the accessibility agent. -->
+    <string name="ai_manager_title">AI manager</string>
+    <string name="ai_manager_sub">Chat, floating bubble, voice, AI engine and the agent</string>
+    <string name="ai_manager_row_sub">Assistant chat, floating bubble, voice, AI engine and the accessibility agent</string>
+    <string name="ai_section_assistant">Assistant</string>
+    <string name="ai_chat_row">Assistant chat</string>
+    <string name="ai_chat_row_sub">Talk to the AI, or type a phone command</string>
+    <string name="ai_bubble_row">Floating bubble</string>
+    <string name="ai_bubble_row_sub">A small AI button over other apps. Tap to chat, drag to move, hold to close.</string>
+    <string name="ai_speak_row">Speak replies</string>
+    <string name="ai_speak_row_sub">Read answers aloud with the phone voice</string>
+    <string name="ai_pilot_row">Accessibility agent</string>
+    <string name="ai_pilot_row_sub_on">On: tap, swipe, scroll, type, back and home</string>
+    <string name="ai_pilot_row_sub_off">Off: turn on in Accessibility settings for tap, swipe and type</string>
+    <string name="ai_quick_row">Quick tools &amp; voice</string>
+    <string name="ai_quick_row_sub">Torch, volume, timers, Wake on LAN and the network scan</string>
+    <string name="ai_engine_section">AI engine</string>
+    <string name="ai_endpoint_hint">Endpoint, for example https://api.openai.com/v1</string>
+    <string name="ai_model_hint">Model, for example gpt-4o-mini</string>
+    <string name="ai_key_hint">API key (not needed for a local server)</string>
+    <string name="ai_save">Save</string>
+    <string name="ai_saved">Saved.</string>
+    <string name="ai_saved_ready">Saved. The assistant is ready.</string>
+    <string name="ai_engine_help">OpenAI, OpenRouter, Groq and any OpenAI-compatible endpoint work. For a model on your own Wi-Fi, use http://&lt;ip&gt;:&lt;port&gt;/v1. The key is sealed with the phone keystore.</string>
+    <string name="ai_try_section">Try</string>
+    <string name="ai_try_help">Phone commands work without an AI key: torch on, volume 50, timer 5 minutes, alarm 7:30, open camera, battery, scan network, wake aa:bb:cc:dd:ee:ff, help. With the agent on: tap 500 800, swipe 500 1200 500 400, scroll down, type hello, back, home, wait 2.</string>
+    <string name="ai_clear_row">Clear chat history</string>
+    <string name="ai_cleared">Chat history cleared.</string>
+    <string name="ai_overlay_title">Allow floating bubble</string>
+    <string name="ai_overlay_body">On the next screen, allow EverythingMoe to display over other apps. Then turn the Floating bubble switch on again.</string>
+    <string name="ai_overlay_open">Open settings</string>
+    <string name="ai_floating_on">Bubble is on. Tap it in any app; hold it to close.</string>
+    <string name="ai_floating_fail">The floating bubble could not start.</string>
+    <string name="ai_chat_title">AI assistant</string>
+    <string name="ai_chat_sub">Chat, voice and phone actions</string>
+    <string name="ai_chat_hint">Phone commands work without a key. For free-form answers, add an AI endpoint and key in Settings &gt; AI manager.</string>
+    <string name="ai_input_hint">Message or command</string>
+    <string name="ai_send">Send</string>
+    <string name="ai_mic">Mic</string>
+    <string name="ai_mic_listening">Stop</string>
+    <string name="ai_mic_needed">Turn on the microphone permission for EverythingMoe first.</string>
+    <string name="ai_voice_error">Voice input did not work.</string>
+    <string name="ai_welcome">Ask anything, or type a phone command like torch on, battery or help.</string>
+    <string name="ai_thinking">Thinking…</string>
+    <string name="ai_not_configured">Add an AI endpoint and key in Settings &gt; AI manager, or type a phone command like torch on, battery or help.</string>
+    <string name="ai_error" formatted="false">AI error: %1$s</string>
+    <string name="ai_notify_channel">Floating assistant</string>
+    <string name="ai_notify_title">Assistant bubble is on</string>
+    <string name="ai_notify_text">Tap to open the assistant chat</string>
+    <string name="ai_bubble_label">AI</string>
+    <string name="ai_panel_title">Assistant</string>
+    <string name="ai_panel_hide" formatted="false">–</string>
+    <string name="ai_panel_welcome">Hi. Type a command like torch on or battery, or ask a question.</string>
+    <string name="ai_pilot_description">Lets the AI assistant tap, swipe, scroll, type text and go back or home when you ask it to. Off unless you turn it on.</string>
+    <string name="ai_pilot_off">The accessibility agent is off. Turn it on in Settings &gt; AI manager and Accessibility.</string>
+    <string name="ai_pilot_tap" formatted="false">Tapped %1$d, %2$d.</string>
+    <string name="ai_pilot_swipe">Swiped.</string>
+    <string name="ai_pilot_scroll_down">Scrolled down.</string>
+    <string name="ai_pilot_scroll_up">Scrolled up.</string>
+    <string name="ai_pilot_back">Back.</string>
+    <string name="ai_pilot_home">Home.</string>
+    <string name="ai_pilot_recents">Recent apps.</string>
+    <string name="ai_pilot_typed">Typed.</string>
+    <string name="ai_pilot_waited" formatted="false">Waited %1$d s.</string>
+    <string name="ai_scan_found" formatted="false">Found %1$d: %2$s</string>
+    <string name="ai_scan_timeout">The scan is still running. Open Tools &gt; Quick tools &amp; assistant to see the results.</string>
 </resources>

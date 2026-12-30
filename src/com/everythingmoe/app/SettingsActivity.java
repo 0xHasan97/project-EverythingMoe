@@ -285,6 +285,15 @@ public class SettingsActivity extends Activity {
                                 ToolManagerActivity.class));
                     }
                 }));
+        row(card, ManagerUi.managerRow(this, ManagerUi.AI, getString(R.string.ai_manager_title),
+                getString(R.string.ai_manager_row_sub),
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        startActivity(new Intent(SettingsActivity.this,
+                                AiManagerActivity.class));
+                    }
+                }));
     }
 
     private void addPlaybackSection() {

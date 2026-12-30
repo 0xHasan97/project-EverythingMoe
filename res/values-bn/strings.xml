@@ -261,6 +261,8 @@
     <string name="assistant_scanning">স্ক্যান হচ্ছে…</string>
     <string name="assistant_scan_fail">স্ক্যান করার জন্য ওয়াই-ফাই বা ল্যান ঠিকানা নেই।</string>
     <string name="assistant_reply_scan_done" formatted="false">%1$dটি ডিভাইস পাওয়া গেছে।</string>
+    <string name="assistant_reply_scan_done_one">1টি ডিভাইস পাওয়া গেছে।</string>
+    <string name="assistant_wake_sending">ম্যাজিক প্যাকেট পাঠানো হচ্ছে…</string>
     <string name="assistant_scan_empty">খোলা পোর্টসহ কোনো ডিভাইস পাওয়া যায়নি।</string>
     <string name="assistant_device_row" formatted="false">%1$s · পোর্ট %2$d</string>
     <string name="assistant_reply_wake_ok" formatted="false">%1$s-এ ম্যাজিক প্যাকেট পাঠানো হয়েছে।</string>
@@ -272,4 +274,71 @@
     <string name="assistant_mac_hint">MAC ঠিকানা (aa:bb:cc:dd:ee:ff)</string>
     <string name="assistant_wake">জাগান</string>
     <string name="assistant_scan">নেটওয়ার্ক স্ক্যান</string>
+
+    <!-- v1.210: AI manager, floating assistant, chat and the accessibility agent. -->
+    <string name="ai_manager_title">AI ম্যানেজার</string>
+    <string name="ai_manager_sub">চ্যাট, ফ্লোটিং বাবল, ভয়েস, AI ইঞ্জিন ও এজেন্ট</string>
+    <string name="ai_manager_row_sub">সহায়ক চ্যাট, ফ্লোটিং বাবল, ভয়েস, AI ইঞ্জিন ও অ্যাক্সেসিবিলিটি এজেন্ট</string>
+    <string name="ai_section_assistant">সহায়ক</string>
+    <string name="ai_chat_row">সহায়ক চ্যাট</string>
+    <string name="ai_chat_row_sub">AI-এর সাথে কথা বলুন, বা ফোনের কমান্ড লিখুন</string>
+    <string name="ai_bubble_row">ফ্লোটিং বাবল</string>
+    <string name="ai_bubble_row_sub">অন্য অ্যাপের উপরে ছোট AI বাটন। চ্যাট করতে ট্যাপ, সরাতে ড্র্যাগ, বন্ধ করতে চেপে ধরুন।</string>
+    <string name="ai_speak_row">উত্তর শোনাও</string>
+    <string name="ai_speak_row_sub">ফোনের ভয়েস দিয়ে উত্তর পড়ে শোনাও</string>
+    <string name="ai_pilot_row">অ্যাক্সেসিবিলিটি এজেন্ট</string>
+    <string name="ai_pilot_row_sub_on">চালু: ট্যাপ, সোয়াইপ, স্ক্রল, টাইপ, ব্যাক ও হোম</string>
+    <string name="ai_pilot_row_sub_off">বন্ধ: ট্যাপ, সোয়াইপ ও টাইপের জন্য অ্যাক্সেসিবিলিটি সেটিংসে চালু করুন</string>
+    <string name="ai_quick_row">দ্রুত টুল ও ভয়েস</string>
+    <string name="ai_quick_row_sub">টর্চ, ভলিউম, টাইমার, ওয়েক অন ল্যান ও নেটওয়ার্ক স্ক্যান</string>
+    <string name="ai_engine_section">AI ইঞ্জিন</string>
+    <string name="ai_endpoint_hint">এন্ডপয়েন্ট, যেমন https://api.openai.com/v1</string>
+    <string name="ai_model_hint">মডেল, যেমন gpt-4o-mini</string>
+    <string name="ai_key_hint">API কী (স্থানীয় সার্ভারে লাগে না)</string>
+    <string name="ai_save">সেভ</string>
+    <string name="ai_saved">সেভ হয়েছে।</string>
+    <string name="ai_saved_ready">সেভ হয়েছে। সহায়ক প্রস্তুত।</string>
+    <string name="ai_engine_help">OpenAI, OpenRouter, Groq ও যেকোনো OpenAI-সামঞ্জস্যপূর্ণ এন্ডপয়েন্ট কাজ করে। নিজের ওয়াই-ফাইতে মডেলের জন্য http://&lt;ip&gt;:&lt;port&gt;/v1 লিখুন। কী ফোনের কীস্টোরে সিল করা থাকে।</string>
+    <string name="ai_try_section">চেষ্টা করুন</string>
+    <string name="ai_try_help">AI কী ছাড়াই ফোনের কমান্ড কাজ করে: torch on, volume 50, timer 5 minutes, alarm 7:30, open camera, battery, scan network, wake aa:bb:cc:dd:ee:ff, help। এজেন্ট চালু থাকলে: tap 500 800, swipe 500 1200 500 400, scroll down, type hello, back, home, wait 2।</string>
+    <string name="ai_clear_row">চ্যাট ইতিহাস মুছুন</string>
+    <string name="ai_cleared">চ্যাট ইতিহাস মুছে ফেলা হয়েছে।</string>
+    <string name="ai_overlay_title">ফ্লোটিং বাবল চালু করুন</string>
+    <string name="ai_overlay_body">পরের স্ক্রিনে EverythingMoe-কে অন্য অ্যাপের উপরে দেখানোর অনুমতি দিন। তারপর ফ্লোটিং বাবল সুইচ আবার চালু করুন।</string>
+    <string name="ai_overlay_open">সেটিংস খুলুন</string>
+    <string name="ai_floating_on">বাবল চালু। যেকোনো অ্যাপে ট্যাপ করুন; বন্ধ করতে চেপে ধরুন।</string>
+    <string name="ai_floating_fail">ফ্লোটিং বাবল চালু হয়নি।</string>
+    <string name="ai_chat_title">AI সহায়ক</string>
+    <string name="ai_chat_sub">চ্যাট, ভয়েস ও ফোনের কাজ</string>
+    <string name="ai_chat_hint">কী ছাড়াই ফোনের কমান্ড কাজ করে। মুক্ত উত্তর পেতে Settings &gt; AI ম্যানেজারে এন্ডপয়েন্ট ও কী দিন।</string>
+    <string name="ai_input_hint">বার্তা বা কমান্ড</string>
+    <string name="ai_send">পাঠান</string>
+    <string name="ai_mic">মাইক</string>
+    <string name="ai_mic_listening">থামুন</string>
+    <string name="ai_mic_needed">আগে EverythingMoe-এর মাইক্রোফোন অনুমতি চালু করুন।</string>
+    <string name="ai_voice_error">ভয়েস ইনপুট কাজ করেনি।</string>
+    <string name="ai_welcome">যেকোনো কিছু জিজ্ঞাসা করুন, বা torch on, battery, help-এর মতো কমান্ড লিখুন।</string>
+    <string name="ai_thinking">ভাবছে…</string>
+    <string name="ai_not_configured">Settings &gt; AI ম্যানেজারে এন্ডপয়েন্ট ও কী দিন, বা torch on, battery, help-এর মতো কমান্ড লিখুন।</string>
+    <string name="ai_error" formatted="false">AI ত্রুটি: %1$s</string>
+    <string name="ai_notify_channel">ফ্লোটিং সহায়ক</string>
+    <string name="ai_notify_title">সহায়ক বাবল চালু আছে</string>
+    <string name="ai_notify_text">সহায়ক চ্যাট খুলতে ট্যাপ করুন</string>
+    <string name="ai_bubble_label">AI</string>
+    <string name="ai_panel_title">সহায়ক</string>
+    <string name="ai_panel_hide" formatted="false">–</string>
+    <string name="ai_panel_welcome">হ্যালো। torch on বা battery-র মতো কমান্ড লিখুন, বা প্রশ্ন করুন।</string>
+    <string name="ai_pilot_description">আপনি বললে AI সহায়ক ট্যাপ, সোয়াইপ, স্ক্রল, লেখা ও ব্যাক/হোম করতে পারে। আপনি চালু না করলে এটি বন্ধ থাকে।</string>
+    <string name="ai_pilot_off">অ্যাক্সেসিবিলিটি এজেন্ট বন্ধ। Settings &gt; AI ম্যানেজার ও অ্যাক্সেসিবিলিটি থেকে চালু করুন।</string>
+    <string name="ai_pilot_tap" formatted="false">%1$d, %2$d ট্যাপ করা হয়েছে।</string>
+    <string name="ai_pilot_swipe">সোয়াইপ করা হয়েছে।</string>
+    <string name="ai_pilot_scroll_down">নিচে স্ক্রল করা হয়েছে।</string>
+    <string name="ai_pilot_scroll_up">উপরে স্ক্রল করা হয়েছে।</string>
+    <string name="ai_pilot_back">ব্যাক।</string>
+    <string name="ai_pilot_home">হোম।</string>
+    <string name="ai_pilot_recents">সাম্প্রতিক অ্যাপ।</string>
+    <string name="ai_pilot_typed">লেখা হয়েছে।</string>
+    <string name="ai_pilot_waited" formatted="false">%1$d সেকেন্ড অপেক্ষা।</string>
+    <string name="ai_scan_found" formatted="false">পাওয়া গেছে %1$d: %2$s</string>
+    <string name="ai_scan_timeout">স্ক্যান এখনো চলছে। ফল দেখতে Tools &gt; Quick tools &amp; assistant খুলুন।</string>
 </resources>

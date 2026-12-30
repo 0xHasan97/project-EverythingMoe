@@ -80,6 +80,28 @@ public final class TestMain {
                 && "aa:bb:cc:dd:ee:ff".equals(Commands.normalizeMac("aabbccddeeff"))
                 && Commands.normalizeMac("not a mac") == null, "MAC normalisation");
 
+        check(Commands.parse("tap 500 800").kind == Commands.Kind.PILOT_TAP
+                && Commands.parse("tap 500 800").value == 500
+                && Commands.parse("tap 500 800").value2 == 800
+                && Commands.parse("swipe 500 1200 500 400").kind == Commands.Kind.PILOT_SWIPE
+                && Commands.parse("swipe 500 1200 500 400").text.equals("500 1200 500 400"),
+                "command agent tap and swipe");
+        check(Commands.parse("scroll down").kind == Commands.Kind.PILOT_SCROLL
+                && Commands.parse("scroll up").text.equals("up")
+                && Commands.parse("back").kind == Commands.Kind.PILOT_BACK
+                && Commands.parse("home").kind == Commands.Kind.PILOT_HOME
+                && Commands.parse("recents").kind == Commands.Kind.PILOT_RECENTS
+                && Commands.parse("type hello world").kind == Commands.Kind.PILOT_TYPE
+                && Commands.parse("type hello world").text.equals("hello world")
+                && Commands.parse("wait 2 seconds").kind == Commands.Kind.PILOT_WAIT
+                && Commands.parse("wait 2 seconds").value == 2000,
+                "command agent scroll, type and wait");
+        check("torch on".equals(Commands.aiCommand("CMD: torch on"))
+                && "volume 50".equals(Commands.aiCommand("Sure.\ncmd: volume 50"))
+                && Commands.aiCommand("Torch on.") == null
+                && Commands.aiCommand("CMD:  ") == null
+                && Commands.aiCommand(null) == null, "AI reply CMD line");
+
         check("0 GB".equals(MyFilesUtil.usedSize(0)), "usedSize zero");
         check("1.5 GB".equals(MyFilesUtil.usedSize(1500000000L)), "usedSize GB");
         check(MyFilesUtil.nominalBytes(64000000000L) == 64000000000L, "nominalBytes 64 GB");

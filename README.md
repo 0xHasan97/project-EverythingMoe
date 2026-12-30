@@ -64,6 +64,14 @@ on a category card swaps it with another card and keeps that order on the phone.
   4K choices and MP3 conversion in the full build.
 - **Network** — private DNS over HTTPS or full-tunnel Cloudflare WARP for this app only;
   Wi-Fi file transfer over HTTPS with a fresh per-session certificate and off by default.
+- **AI manager and floating assistant** (Settings > Tool manager area > AI manager) — an
+  assistant chat with text and voice input and spoken replies, an optional floating "AI"
+  bubble over other apps (tap for a chat panel, drag to move, hold to close), phone actions
+  (torch, volume, timers, alarms, open app, battery, Wake on LAN, network scan), an
+  OpenAI-compatible AI engine (OpenAI, OpenRouter, Groq or a local model server on the same
+  Wi-Fi; the key is sealed with the phone keystore; no model inside the APK), and an
+  optional accessibility agent that taps, swipes, scrolls, types, goes back/home or opens
+  recents on request. Phone commands work without any AI key.
 - **Quick tools and assistant** (Tools > Assistant & network) — torch, battery, media
   volume, timer and alarm, open an app by name, Wake on LAN with a magic packet, and a
   local /24 scan for devices with open ports. A command box runs typed or spoken

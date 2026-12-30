@@ -747,6 +747,36 @@ $needV1209 = @("tools_quick_title", "assistant_title", "assistant_torch", "assis
 Assert-True ((@($needV1209 | Where-Object { $namesV1209 -notcontains $_ })).Count -eq 0 -and (@($needV1209 | Where-Object { $bnNamesV1209 -notcontains $_ })).Count -eq 0) "v1.209 assistant strings exist in English and Bangla"
 Assert-True ($testText -match 'Commands\.parse\("torch on"\)' -and $testText -match 'Commands\.normalizeMac' -and (Get-Content (Join-Path $root "run-tests.ps1") -Raw) -match 'Commands\.java') "tests cover the command parser and run-tests compiles Commands.java"
 
+$aiManagerV1210 = Get-Content (Join-Path $app "AiManagerActivity.java") -Raw
+$aiChatUiV1210 = Get-Content (Join-Path $app "AiChatActivity.java") -Raw
+$aiConfigV1210 = Get-Content (Join-Path $app "AiConfig.java") -Raw
+$aiClientV1210 = Get-Content (Join-Path $app "AiClient.java") -Raw
+$aiChatV1210 = Get-Content (Join-Path $app "AiChat.java") -Raw
+$aiActionsV1210 = Get-Content (Join-Path $app "AiActions.java") -Raw
+$floatingV1210 = Get-Content (Join-Path $app "FloatingAiService.java") -Raw
+$pilotV1210 = Get-Content (Join-Path $app "PilotService.java") -Raw
+$managerUiV1210 = Get-Content (Join-Path $app "ManagerUi.java") -Raw
+$settingsV1210 = Get-Content (Join-Path $app "SettingsActivity.java") -Raw
+$manifestV1210 = Get-Content (Join-Path $root "AndroidManifest.xml") -Raw
+Assert-True ($managerUiV1210 -match 'static final String AI = "ai"' -and $settingsV1210 -match 'ManagerUi\.AI' -and $settingsV1210 -match 'AiManagerActivity\.class') "Settings has an AI manager row with its own symbol"
+Assert-True ($aiManagerV1210 -match 'FloatingAiService' -and $aiManagerV1210 -match 'AiChatActivity\.class' -and $aiManagerV1210 -match 'ACTION_ACCESSIBILITY_SETTINGS' -and $aiManagerV1210 -match 'ACTION_MANAGE_OVERLAY_PERMISSION' -and $aiManagerV1210 -match 'AiConfig\.setApiKey' -and $aiManagerV1210 -match 'AiConfig\.setEndpoint') "the AI manager controls the bubble, the agent, chat and the engine"
+Assert-True ($aiConfigV1210 -match 'SecretBox\.seal' -and $aiConfigV1210 -match 'apiKey' -and $aiConfigV1210 -match 'PilotService\.connected\(\)') "the AI key is sealed and the system prompt lists the agent commands only when connected"
+Assert-True ($aiClientV1210 -match 'chat/completions' -and $aiClientV1210 -match 'Authorization' -and $aiClientV1210 -match 'postLocalHttp' -and $aiClientV1210 -match 'isSiteLocalAddress') "the AI client calls OpenAI-compatible endpoints and allows plain HTTP only for a local server"
+Assert-True ($aiChatV1210 -match 'AiActions\.run' -and $aiChatV1210 -match 'AiClient\.complete' -and $aiChatV1210 -match 'Commands\.aiCommand' -and $aiChatV1210 -match 'ai_chat\.json') "the chat runs local commands first, then the AI, and saves history"
+Assert-True ($floatingV1210 -match 'TYPE_APPLICATION_OVERLAY' -and $floatingV1210 -match 'startForeground\(13' -and $floatingV1210 -match 'AiChat\.send' -and $floatingV1210 -match 'SpeechRecognizer\.createSpeechRecognizer' -and $floatingV1210 -match 'tts\.speak') "the floating bubble chats, listens and speaks from an overlay"
+Assert-True ($aiChatUiV1210 -match 'AiChat\.send' -and $aiChatUiV1210 -match 'RecognizerIntent\.ACTION_RECOGNIZE_SPEECH' -and ($aiChatUiV1210 -notmatch 'AudioRecord')) "the chat screen sends text and voice through AiChat"
+Assert-True ($pilotV1210 -match 'extends AccessibilityService' -and $pilotV1210 -match 'dispatchGesture' -and $pilotV1210 -match 'GLOBAL_ACTION_BACK' -and $pilotV1210 -match 'ACTION_SET_TEXT' -and $aiActionsV1210 -match 'PilotService\.run') "the optional agent performs gestures and text input on request"
+Assert-True ($manifestV1210 -match 'AiManagerActivity' -and $manifestV1210 -match 'AiChatActivity' -and $manifestV1210 -match 'FloatingAiService' -and $manifestV1210 -match 'floating_ai_assistant' -and $manifestV1210 -match 'PilotService' -and $manifestV1210 -match 'BIND_ACCESSIBILITY_SERVICE' -and $manifestV1210 -match 'accessibility_agent') "the AI screens, bubble service and agent are registered"
+$stringsV1210 = [xml](Get-Content (Join-Path $root "res/values/strings.xml") -Raw)
+$namesV1210 = @($stringsV1210.resources.string | ForEach-Object { $_.name })
+$bnV1210 = [xml](Get-Content (Join-Path $root "res/values-bn/strings.xml") -Raw)
+$bnNamesV1210 = @($bnV1210.resources.string | ForEach-Object { $_.name })
+$needV1210 = @("ai_manager_title", "ai_manager_row_sub", "ai_pilot_description", "ai_not_configured", "ai_panel_welcome", "ai_pilot_off")
+Assert-True ((@($needV1210 | Where-Object { $namesV1210 -notcontains $_ })).Count -eq 0 -and (@($needV1210 | Where-Object { $bnNamesV1210 -notcontains $_ })).Count -eq 0) "v1.210 AI strings exist in English and Bangla"
+Assert-True ($testText -match 'Commands\.parse\("tap 500 800"\)' -and $testText -match 'Commands\.aiCommand') "tests cover the agent commands and the AI CMD line"
+$systemBarsV1210 = Get-Content (Join-Path $app "SystemBars.java") -Raw
+Assert-True ($systemBarsV1210 -match 'WindowInsets\.Type\.ime\(\)' -and $systemBarsV1210 -match 'Math\.max\(bars\.bottom, ime\.bottom\)') "SystemBars keeps typing fields above the keyboard under edge-to-edge"
+
 if ($failed -gt 0) {
     Write-Host "$failed check(s) failed" -ForegroundColor Red
     exit 1

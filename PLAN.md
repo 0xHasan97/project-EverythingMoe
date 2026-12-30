@@ -112,12 +112,18 @@ third-party dependency, no Gradle and no change to the storage layer (section 0)
   - `AssistantActivity.java`: one screen with quick actions, timers and alarms, a command
     box with speech input (`RecognizerIntent`) and a spoken reply (`TextToSpeech`),
     Wake on LAN and a network scan. Opened from Tools > Assistant & network.
-- **v1.210: local media server and web dashboard.** Extend the Wi-Fi share server with
+- **v1.210 (done): AI manager and floating assistant.** Settings > Tools > AI manager holds
+  the assistant chat (`AiChatActivity`), the floating bubble (`FloatingAiService`), voice
+  input and spoken replies, an OpenAI-compatible AI engine (`AiClient`, key sealed with the
+  phone keystore, plain HTTP only for a local server), phone actions shared with the quick
+  tools (`AiActions`, `AiChat`), and the optional accessibility agent (`PilotService`, off
+  until enabled in Android settings).
+- **v1.211: local media server and web dashboard.** Extend the Wi-Fi share server with
   folder streaming (HTTP Range), a dashboard page with a token link and browser playback.
-- **v1.211: camera monitor and routines.** Motion-triggered photo capture saved in
+- **v1.212: camera monitor and routines.** Motion-triggered photo capture saved in
   Download/EverythingMoe, plus scheduled briefs (battery, storage, alarms) on the dashboard.
 - **Later:** on-device AI pack from a user-installed model file (no model inside the APK),
-  optional user API key, step-by-step shortcuts, optional accessibility agent (off by default).
+  step-by-step shortcuts, more agent actions, chat history sync in Backup & sync.
 - **Not planned:** bundled proot Alpine stack, bundled model weights, Tailscale, cloudflared,
   SSH server, home launcher replacement.
 
