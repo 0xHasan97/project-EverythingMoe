@@ -767,7 +767,7 @@ Assert-True ($toolsV1210 -match 'FloatingAiService' -and $toolsV1210 -match 'AiC
 Assert-True ($aiConfigV1210 -match 'SecretBox\.seal' -and $aiConfigV1210 -match 'apiKey' -and $aiConfigV1210 -match 'PilotService\.connected\(\)') "the AI key is sealed and the system prompt lists the agent commands only when connected"
 Assert-True ($aiClientV1210 -match 'chat/completions' -and $aiClientV1210 -match 'Authorization' -and $aiClientV1210 -match 'postLocalHttp' -and $aiClientV1210 -match 'isSiteLocalAddress') "the AI client calls OpenAI-compatible endpoints and allows plain HTTP only for a local server"
 Assert-True ($aiChatV1210 -match 'AiActions\.run' -and $aiChatV1210 -match 'AiClient\.complete' -and $aiChatV1210 -match 'Commands\.aiCommand' -and $aiChatsV1211 -match 'ai_chats\.json') "the chat runs local commands first, then the AI, and saves history"
-Assert-True ($floatingV1210 -match 'TYPE_APPLICATION_OVERLAY' -and $floatingV1210 -match 'startForeground\(13' -and $floatingV1210 -match 'AiChat\.send' -and $floatingV1210 -match 'SpeechRecognizer\.createSpeechRecognizer' -and $floatingV1210 -match 'tts\.speak') "the floating bubble chats, listens and speaks from an overlay"
+Assert-True ($floatingV1210 -match 'TYPE_APPLICATION_OVERLAY' -and $floatingV1210 -match 'startForeground\(13' -and $floatingV1210 -match 'AiChat\.send' -and $floatingV1210 -match 'MicRec micRec' -and $floatingV1210 -match 'tts\.speak') "the floating bubble chats, listens and speaks from an overlay"
 Assert-True ($aiChatUiV1210 -match 'AiChat\.send' -and $aiChatUiV1210 -match 'RecognizerIntent\.ACTION_RECOGNIZE_SPEECH' -and ($aiChatUiV1210 -notmatch 'AudioRecord')) "the chat screen sends text and voice through AiChat"
 Assert-True ($pilotV1210 -match 'extends AccessibilityService' -and $pilotV1210 -match 'dispatchGesture' -and $pilotV1210 -match 'GLOBAL_ACTION_BACK' -and $pilotV1210 -match 'ACTION_SET_TEXT' -and $aiActionsV1210 -match 'PilotService\.run') "the optional agent performs gestures and text input on request"
 Assert-True ($manifestV1210 -match 'AiManagerActivity' -and $manifestV1210 -match 'AiChatActivity' -and $manifestV1210 -match 'FloatingAiService' -and $manifestV1210 -match 'floating_ai_assistant' -and $manifestV1210 -match 'PilotService' -and $manifestV1210 -match 'BIND_ACCESSIBILITY_SERVICE' -and $manifestV1210 -match 'accessibility_agent') "the AI screens, bubble service and agent are registered"
@@ -790,7 +790,7 @@ $aiClientV1211 = Get-Content (Join-Path $app "AiClient.java") -Raw
 $ultronUiV1211 = Get-Content (Join-Path $app "UltronUi.java") -Raw
 $manifestV1211 = Get-Content (Join-Path $root "AndroidManifest.xml") -Raw
 Assert-True ($homeV1211 -match 'ic_ai' -and $homeV1211.IndexOf('ic_ai') -gt $homeV1211.IndexOf('ic_call') -and $homeV1211.IndexOf('ic_ai') -lt $homeV1211.IndexOf('ic_settings') -and $homeV1211 -match 'AiHomeActivity\.class') "Home has the AI icon between Offline calls and Settings"
-Assert-True ($aiHomeV1211 -match 'Orb3DView' -and $aiHomeV1211 -match 'ul_tap_core' -and $aiHomeV1211 -match 'ul_chip_see' -and $aiHomeV1211 -match 'ul_chip_pilot' -and $aiHomeV1211 -match 'ul_ask' -and $aiHomeV1211 -match 'AiChat\.send' -and $aiHomeV1211 -match 'RecognizerIntent\.ACTION_RECOGNIZE_SPEECH' -and $aiHomeV1211 -match 'ul_tab_activity' -and $aiHomeV1211 -match 'ul_send') "the AI home has the orb, greeting, chips, Ask bar, chat sheet and voice"
+Assert-True ($aiHomeV1211 -match 'Orb3DView' -and $aiHomeV1211 -match 'ul_tap_core' -and $aiHomeV1211 -match 'ul_chip_see' -and $aiHomeV1211 -match 'ul_chip_pilot' -and $aiHomeV1211 -match 'ul_ask' -and $aiHomeV1211 -match 'AiChat\.send' -and $aiHomeV1211 -match 'MicRec micRec' -and $aiHomeV1211 -match 'ul_tab_activity' -and $aiHomeV1211 -match 'ul_send') "the AI home has the orb, greeting, chips, Ask bar, chat sheet and voice"
 Assert-True ($aiManagerV1211 -match 'ul_ai_keys' -and $aiManagerV1211 -notmatch 'ul_your_pc' -and $aiManagerV1211 -match 'ul_voice_language' -and $aiManagerV1211 -match 'ul_conversation' -and $aiManagerV1211 -match 'ul_look_theme' -and $aiManagerV1211 -match 'ul_support' -and $aiManagerV1211 -match 'ul_about' -and $aiManagerV1211 -notmatch 'AiChatActivity') "the AI manager matches the Ultron Settings page"
 Assert-True ($aiSettingsV1211 -match 'AiKeys\.setKey' -and $aiSettingsV1211 -match 'AiKeys\.setCustom' -and $aiSettingsV1211 -match 'AiKeys\.linkPc' -and $aiSettingsV1211 -match 'AiConfig\.setLook' -and $aiSettingsV1211 -match 'AiConfig\.setColour' -and $aiSettingsV1211 -match 'AiConfig\.setLanguage' -and $aiSettingsV1211 -match 'AiConfig\.setVoiceSpeedPercent' -and $aiSettingsV1211 -match 'AiConfig\.setDetailed') "the Ultron settings pages save keys, PC link, voice, conversation and look"
 Assert-True ($aiKeysV1211 -match 'SecretBox\.seal' -and $aiKeysV1211 -match 'OPENROUTER' -and $aiKeysV1211 -match 'NVIDIA' -and $aiKeysV1211 -match 'CLAUDE' -and $aiKeysV1211 -match 'OPENAI' -and $aiKeysV1211 -match 'custom_endpoint') "AI keys cover the five providers and Another AI, sealed with the keystore"
@@ -866,6 +866,20 @@ Assert-True ((@($needV1213 | Where-Object { $namesV1213 -notcontains $_ })).Coun
 foreach ($iconV1213 in @('ic_attach', 'ic_send', 'ic_image', 'ic_screen_share', 'ic_videocam', 'ic_reply', 'ic_copy', 'ic_react', 'ic_close')) {
     Assert-True (Test-Path (Join-Path $root "res/drawable/$iconV1213.xml")) "icon $iconV1213 exists"
 }
+
+# v1.213 voice: system microphone recording and LFM3 Omni speech output option
+$micRecV = Get-Content (Join-Path $app 'MicRec.java') -Raw
+$voiceOutV = Get-Content (Join-Path $app 'VoiceOut.java') -Raw
+$floatV = Get-Content (Join-Path $app 'FloatingAiService.java') -Raw
+Assert-True ($micRecV -match 'AudioRecord' -and $micRecV -match 'MediaRecorder\.AudioSource\.MIC' -and $micRecV -match 'writeWav' -and $aiHomeV1213 -match 'MicRec micRec' -and $aiHomeV1213 -match 'startRecording' -and $aiHomeV1213 -match 'sendVoice' -and $aiHomeV1213 -notmatch 'RecognizerIntent' -and $floatV -match 'MicRec micRec' -and $floatV -notmatch 'SpeechRecognizer' -and $floatV -notmatch 'RecognizerIntent') "the mic records the system microphone to WAV, with no Android speech recognition"
+Assert-True ($aiChatV1213 -match 'String audio' -and $aiChatV1213 -match 'hasAudio' -and $aiChatsV1213 -match 'msg\.optString\("audio"' -and $aiChatsV1213 -match 'put\("audio"' -and $aiClientV1213 -match 'input_audio' -and $aiClientV1213 -match '\.put\("format", "wav"\)') "voice messages are saved and sent to the model as input_audio"
+Assert-True ($voiceOutV -match '/audio/speech' -and $voiceOutV -match 'MediaPlayer' -and $aiConfigV1213 -match 'voiceEngine' -and $aiConfigV1213 -match 'voiceModel' -and $aiSettingsV1212 -match 'ul_tts_engine' -and $aiSettingsV1212 -match 'setVoiceModel' -and $aiHomeV1213 -match 'VoiceOut\.speakModel' -and $floatV -match 'VoiceOut\.speakModel') "replies can be spoken by the LFM3 Omni server, with phone voice as fallback"
+$needVoiceV = @('ul_voice_message', 'ul_voice_play', 'ul_voice_rec', 'ul_mic_failed', 'ul_tts_engine', 'ul_tts_phone', 'ul_tts_model', 'ul_tts_note')
+$stringsVoice = [xml](Get-Content (Join-Path $root 'res/values/strings.xml') -Raw)
+$namesVoice = @($stringsVoice.resources.string | ForEach-Object { $_.name })
+$bnVoice = [xml](Get-Content (Join-Path $root 'res/values-bn/strings.xml') -Raw)
+$bnNamesVoice = @($bnVoice.resources.string | ForEach-Object { $_.name })
+Assert-True ((@($needVoiceV | Where-Object { $namesVoice -notcontains $_ })).Count -eq 0 -and (@($needVoiceV | Where-Object { $bnNamesVoice -notcontains $_ })).Count -eq 0) "voice strings exist in English and Bangla"
 
 if ($failed -gt 0) {
     Write-Host "$failed check(s) failed" -ForegroundColor Red

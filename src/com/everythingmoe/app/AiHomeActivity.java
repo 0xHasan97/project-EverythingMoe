@@ -12,13 +12,13 @@ import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Color;
 import android.graphics.drawable.GradientDrawable;
+import android.media.MediaPlayer;
 import android.media.projection.MediaProjectionManager;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.provider.MediaStore;
 import android.provider.Settings;
-import android.speech.RecognizerIntent;
 import android.speech.tts.TextToSpeech;
 import android.text.InputType;
 import android.view.Gravity;
@@ -53,7 +53,6 @@ import java.util.Locale;
 public class AiHomeActivity extends Activity {
 
     private static final int REQ_MIC = 711;
-    private static final int REQ_SPEECH = 712;
     private static final int REQ_ATTACH_PHOTO = 721;
     private static final int REQ_ATTACH_CAMERA = 722;
     private static final int REQ_SCREEN_CONSENT = 723;
@@ -95,6 +94,11 @@ public class AiHomeActivity extends Activity {
     /** Index of the selected message in the current chat, or -1. */
     private int selectedMsg = -1;
     private boolean pendingFloatStart;
+    /** System microphone recorder for voice messages. */
+    private final MicRec micRec = new MicRec();
+    private boolean recording;
+    private ImageView homeMic;
+    private ImageView sheetMic;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -135,6 +139,8 @@ public class AiHomeActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        micRec.cancel();
+        VoiceOut.stop();
         if (tts != null) {
             try {
                 tts.stop();
@@ -389,7 +395,8 @@ public class AiHomeActivity extends Activity {
                 ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
         FrameLayout micHolder = new FrameLayout(this);
-        ImageView mic = new ImageView(this);
+        homeMic = new ImageView(this);
+        ImageView mic = homeMic;
         mic.setImageResource(R.drawable.ic_mic);
         mic.setColorFilter(Color.WHITE);
         mic.setPadding(Ui.dp(this, 11), Ui.dp(this, 11), Ui.dp(this, 11), Ui.dp(this, 11));
@@ -787,7 +794,23 @@ public class AiHomeActivity extends Activity {
         tts.setPitch(AiConfig.femaleVoice(this) ? 1.05f : 0.9f);
     }
 
-    private void speak(String text) {
+    private void speak(final String text) {
+        if (text == null || text.length() == 0) {
+            return;
+        }
+        if (AiConfig.voiceModel(this) && VoiceOut.speakModel(this, text,
+                AiConfig.femaleVoice(this), new Runnable() {
+                    @Override
+                    public void run() {
+                        speakPhone(text);
+                    }
+                })) {
+            return;
+        }
+        speakPhone(text);
+    }
+
+    private void speakPhone(String text) {
         if (!ttsReady || tts == null || text == null || text.length() == 0) {
             return;
         }
@@ -800,22 +823,104 @@ public class AiHomeActivity extends Activity {
 
     private void listen(String target) {
         pendingListen = target;
+        if (recording) {
+            micRec.stop();
+            return;
+        }
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, REQ_MIC);
             return;
         }
-        startSpeech();
+        startRecording();
     }
 
-    private void startSpeech() {
-        Intent intent = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
-        intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
-        intent.putExtra(RecognizerIntent.EXTRA_PROMPT, getString(R.string.ul_listening));
-        intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, AiConfig.languageTag(this));
+    /** Records the system microphone to a WAV file; no Android speech recognition. */
+    private void startRecording() {
+        if (recording || sending) {
+            return;
+        }
+        final File out = new File(mediaDir(), "voice_" + System.currentTimeMillis() + ".wav");
+        boolean ok = micRec.start(out, new MicRec.Done() {
+            @Override
+            public void onDone(String path) {
+                recording = false;
+                setMicRecording(false);
+                if (path != null && path.length() > 0) {
+                    sendVoice(path);
+                } else {
+                    Toast.makeText(AiHomeActivity.this, R.string.ul_mic_failed, Toast.LENGTH_SHORT).show();
+                }
+            }
+        });
+        if (!ok) {
+            Toast.makeText(this, R.string.ul_mic_failed, Toast.LENGTH_SHORT).show();
+            return;
+        }
+        recording = true;
+        setMicRecording(true);
+        Toast.makeText(this, R.string.ul_voice_rec, Toast.LENGTH_SHORT).show();
+    }
+
+    private void setMicRecording(boolean on) {
+        int tint = on ? 0xFFFF5A4E : Color.WHITE;
+        if (homeMic != null) {
+            homeMic.setColorFilter(tint);
+        }
+        if (sheetMic != null) {
+            sheetMic.setColorFilter(tint);
+        }
+    }
+
+    /** Sends the recorded WAV as a voice message. */
+    private void sendVoice(final String path) {
+        if (sending) {
+            return;
+        }
+        if (!sheetOpen || sheetTab != 0) {
+            showSheet(0);
+        }
+        sending = true;
+        attachImage = "";
+        replyQuote = "";
+        selectedMsg = -1;
+        updateAttachChip();
+        AiChat.send(this, "", "", path, new AiChat.Listener() {
+            @Override
+            public void onReply(final String reply) {
+                runOnUiThread(new Runnable() {
+                    @Override
+                    public void run() {
+                        sending = false;
+                        if (!isFinishing()) {
+                            refreshSheet();
+                            speak(reply);
+                        }
+                    }
+                });
+            }
+        });
+        refreshSheet();
+    }
+
+    private void playWav(File file) {
+        VoiceOut.stop();
         try {
-            startActivityForResult(intent, REQ_SPEECH);
-        } catch (ActivityNotFoundException e) {
-            Toast.makeText(this, R.string.ul_mic_missing, Toast.LENGTH_SHORT).show();
+            final MediaPlayer mp = new MediaPlayer();
+            mp.setDataSource(file.getAbsolutePath());
+            mp.setOnCompletionListener(new MediaPlayer.OnCompletionListener() {
+                @Override
+                public void onCompletion(MediaPlayer player) {
+                    try {
+                        player.release();
+                    } catch (Exception e) {
+                        // Already released.
+                    }
+                }
+            });
+            mp.prepare();
+            mp.start();
+        } catch (Exception e) {
+            Toast.makeText(this, R.string.ul_mic_failed, Toast.LENGTH_SHORT).show();
         }
     }
 
@@ -824,7 +929,7 @@ public class AiHomeActivity extends Activity {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
         if (requestCode == REQ_MIC) {
             if (grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
-                startSpeech();
+                startRecording();
             } else {
                 Toast.makeText(this, R.string.ul_mic_permission, Toast.LENGTH_SHORT).show();
             }
@@ -834,16 +939,6 @@ public class AiHomeActivity extends Activity {
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
-        if (requestCode == REQ_SPEECH && resultCode == RESULT_OK && data != null) {
-            ArrayList<String> results = data.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS);
-            if (results != null && results.size() > 0) {
-                String text = results.get(0);
-                if (text != null && text.trim().length() > 0) {
-                    sendText(text.trim());
-                }
-            }
-            return;
-        }
         if (requestCode == REQ_ATTACH_PHOTO && resultCode == RESULT_OK && data != null
                 && data.getData() != null) {
             saveImageFromUri(data.getData());
@@ -1063,7 +1158,8 @@ public class AiHomeActivity extends Activity {
                 ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
         FrameLayout micHolder = new FrameLayout(this);
-        ImageView mic = new ImageView(this);
+        sheetMic = new ImageView(this);
+        ImageView mic = sheetMic;
         mic.setImageResource(R.drawable.ic_mic);
         mic.setColorFilter(Color.WHITE);
         mic.setPadding(Ui.dp(this, 11), Ui.dp(this, 11), Ui.dp(this, 11), Ui.dp(this, 11));
@@ -1411,6 +1507,27 @@ public class AiHomeActivity extends Activity {
         box.setPadding(Ui.dp(this, 13), Ui.dp(this, 9), Ui.dp(this, 13), Ui.dp(this, 9));
 
         int maxWidth = (int) (getResources().getDisplayMetrics().widthPixels * 0.75f);
+        if (msg.hasAudio()) {
+            LinearLayout voice = new LinearLayout(this);
+            voice.setOrientation(LinearLayout.HORIZONTAL);
+            voice.setGravity(Gravity.CENTER_VERTICAL);
+            voice.addView(UltronUi.word(this, "\uD83C\uDFA4  " + getString(R.string.ul_voice_message),
+                    15.5f, UltronUi.TEXT, false));
+            final File wav = new File(msg.audio);
+            if (wav.isFile()) {
+                TextView play = UltronUi.word(this, "\u25B6 " + getString(R.string.ul_voice_play),
+                        13f, 0xFFFF8E92, true);
+                play.setPadding(Ui.dp(this, 12), Ui.dp(this, 2), Ui.dp(this, 2), Ui.dp(this, 2));
+                play.setOnClickListener(new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        playWav(wav);
+                    }
+                });
+                voice.addView(play);
+            }
+            box.addView(voice);
+        }
         if (msg.hasImage()) {
             File file = new File(msg.image);
             if (file.isFile()) {

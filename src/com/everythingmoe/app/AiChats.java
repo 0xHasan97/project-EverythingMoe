@@ -113,14 +113,18 @@ final class AiChats {
     }
 
     static void append(Context context, String role, String content) {
-        append(context, role, content, "");
+        append(context, role, content, "", "");
     }
 
     static void append(Context context, String role, String content, String image) {
+        append(context, role, content, image, "");
+    }
+
+    static void append(Context context, String role, String content, String image, String audio) {
         synchronized (LOCK) {
             List<Chat> list = load(context);
             Chat chat = list.get(currentIndex(context));
-            chat.messages.add(new AiChat.Msg(role, content, image));
+            chat.messages.add(new AiChat.Msg(role, content, image, audio));
             while (chat.messages.size() > MAX_MESSAGES) {
                 chat.messages.remove(0);
             }
@@ -222,7 +226,7 @@ final class AiChats {
                             if (msg != null) {
                                 AiChat.Msg row = new AiChat.Msg(
                                         msg.optString("role", "user"), msg.optString("content", ""),
-                                        msg.optString("image", ""));
+                                        msg.optString("image", ""), msg.optString("audio", ""));
                                 row.react = msg.optString("react", "");
                                 chat.messages.add(row);
                             }
@@ -252,6 +256,9 @@ final class AiChats {
                     JSONObject item = new JSONObject().put("role", msg.role).put("content", msg.content);
                     if (msg.hasImage()) {
                         item.put("image", msg.image);
+                    }
+                    if (msg.hasAudio()) {
+                        item.put("audio", msg.audio);
                     }
                     if (msg.react != null && msg.react.length() > 0) {
                         item.put("react", msg.react);

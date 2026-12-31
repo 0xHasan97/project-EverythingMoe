@@ -146,6 +146,25 @@ final class AiClient {
      */
     private static JSONObject messageJson(AiChat.Msg msg) throws Exception {
         JSONObject item = new JSONObject().put("role", msg.role);
+        if (msg.hasAudio()) {
+            java.io.File sound = new java.io.File(msg.audio);
+            byte[] wav = sound.isFile() && sound.length() > 44 && sound.length() < 8 * 1024 * 1024
+                    ? readBytes(sound) : null;
+            if (wav != null) {
+                String said = msg.content.length() > 0 ? msg.content
+                        : "The user sent this voice message from the phone microphone. "
+                        + "Listen to it and answer it as a spoken request.";
+                JSONArray parts = new JSONArray();
+                parts.put(new JSONObject().put("type", "text").put("text", said));
+                parts.put(new JSONObject().put("type", "input_audio").put("input_audio",
+                        new JSONObject().put("data", android.util.Base64.encodeToString(wav,
+                                android.util.Base64.NO_WRAP)).put("format", "wav")));
+                return item.put("content", parts);
+            }
+            if (msg.content.length() == 0) {
+                return item.put("content", "(voice message)");
+            }
+        }
         if (!msg.hasImage()) {
             return item.put("content", msg.content);
         }

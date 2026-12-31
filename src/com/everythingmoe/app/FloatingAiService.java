@@ -15,9 +15,6 @@ import android.os.Handler;
 import android.os.IBinder;
 import android.os.Looper;
 import android.provider.Settings;
-import android.speech.RecognitionListener;
-import android.speech.RecognizerIntent;
-import android.speech.SpeechRecognizer;
 import android.speech.tts.TextToSpeech;
 import android.text.InputType;
 import android.util.DisplayMetrics;
@@ -35,6 +32,7 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -60,7 +58,8 @@ public class FloatingAiService extends Service {
     private boolean listening;
     private TextToSpeech tts;
     private boolean ttsReady;
-    private SpeechRecognizer recognizer;
+    private final MicRec micRec = new MicRec();
+    private boolean recording;
     private final Handler main = new Handler(Looper.getMainLooper());
 
     @Override
@@ -126,14 +125,8 @@ public class FloatingAiService extends Service {
         running = false;
         closePanel();
         removeBubble();
-        if (recognizer != null) {
-            try {
-                recognizer.destroy();
-            } catch (Exception e) {
-                // The recogniser is already gone.
-            }
-            recognizer = null;
-        }
+        micRec.cancel();
+        VoiceOut.stop();
         if (tts != null) {
             try {
                 tts.stop();
@@ -305,7 +298,11 @@ public class FloatingAiService extends Service {
             addBubble("assistant", getString(R.string.ai_panel_welcome));
         }
         for (AiChat.Msg msg : history) {
-            addBubble(msg.role, msg.content);
+            String text = msg.content;
+            if (msg.hasAudio() && text.length() == 0) {
+                text = "\uD83C\uDFA4  " + getString(R.string.ul_voice_message);
+            }
+            addBubble(msg.role, text);
         }
 
         LinearLayout row = new LinearLayout(this);
@@ -468,9 +465,24 @@ public class FloatingAiService extends Service {
         });
     }
 
-    private void speak(String text) {
-        if (!AiConfig.speakReplies(this) || tts == null || !ttsReady
-                || text == null || text.length() == 0) {
+    private void speak(final String text) {
+        if (!AiConfig.speakReplies(this) || text == null || text.length() == 0) {
+            return;
+        }
+        if (AiConfig.voiceModel(this) && VoiceOut.speakModel(this, text,
+                AiConfig.femaleVoice(this), new Runnable() {
+                    @Override
+                    public void run() {
+                        speakPhone(text);
+                    }
+                })) {
+            return;
+        }
+        speakPhone(text);
+    }
+
+    private void speakPhone(String text) {
+        if (tts == null || !ttsReady || text == null || text.length() == 0) {
             return;
         }
         try {
@@ -480,94 +492,77 @@ public class FloatingAiService extends Service {
         }
     }
 
+    /** System microphone recording to a WAV file; no Android speech recognition. */
     private void listen() {
         if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)
                 != PackageManager.PERMISSION_GRANTED) {
             Toast.makeText(getApplicationContext(), R.string.ai_mic_needed, Toast.LENGTH_LONG).show();
             return;
         }
-        if (listening) {
-            stopListening();
+        if (recording) {
+            micRec.stop();
             return;
         }
-        try {
-            if (recognizer == null) {
-                recognizer = SpeechRecognizer.createSpeechRecognizer(this);
-            }
-            recognizer.setRecognitionListener(new RecognitionListener() {
-                @Override
-                public void onReadyForSpeech(Bundle params) {
+        final File out = new File(getCacheDir(), "voice_" + System.currentTimeMillis() + ".wav");
+        boolean ok = micRec.start(out, new MicRec.Done() {
+            @Override
+            public void onDone(final String path) {
+                recording = false;
+                if (micButton != null) {
+                    micButton.setText(R.string.ai_mic);
                 }
-
-                @Override
-                public void onBeginningOfSpeech() {
-                }
-
-                @Override
-                public void onRmsChanged(float rmsdB) {
-                }
-
-                @Override
-                public void onBufferReceived(byte[] buffer) {
-                }
-
-                @Override
-                public void onEndOfSpeech() {
-                }
-
-                @Override
-                public void onError(int error) {
-                    stopListening();
-                    Toast.makeText(getApplicationContext(), R.string.ai_voice_error,
+                if (path != null && path.length() > 0) {
+                    sendVoice(path);
+                } else {
+                    Toast.makeText(getApplicationContext(), R.string.ul_mic_failed,
                             Toast.LENGTH_SHORT).show();
                 }
-
-                @Override
-                public void onResults(Bundle results) {
-                    ArrayList<String> texts = results == null ? null
-                            : results.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
-                    stopListening();
-                    if (texts != null && !texts.isEmpty() && input != null) {
-                        input.setText(texts.get(0));
-                        sendFromInput();
-                    }
-                }
-
-                @Override
-                public void onPartialResults(Bundle partialResults) {
-                }
-
-                @Override
-                public void onEvent(int eventType, Bundle params) {
-                }
-            });
-            Intent intent = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
-            intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL,
-                    RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
-            intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale.getDefault().toLanguageTag());
-            recognizer.startListening(intent);
-            listening = true;
-            if (micButton != null) {
-                micButton.setText(R.string.ai_mic_listening);
             }
-        } catch (Exception e) {
-            stopListening();
-            Toast.makeText(getApplicationContext(), R.string.ai_voice_error, Toast.LENGTH_SHORT).show();
+        });
+        if (!ok) {
+            Toast.makeText(getApplicationContext(), R.string.ul_mic_failed, Toast.LENGTH_SHORT).show();
+            return;
+        }
+        recording = true;
+        if (micButton != null) {
+            micButton.setText(R.string.ai_mic_listening);
         }
     }
 
-    private void stopListening() {
-        listening = false;
-        if (micButton != null) {
-            micButton.setText(R.string.ai_mic);
+    /** Sends the recorded WAV as a voice message from the floating panel. */
+    private void sendVoice(final String path) {
+        if (busy) {
+            return;
         }
-        if (recognizer != null) {
-            try {
-                recognizer.cancel();
-            } catch (Exception e) {
-                // Nothing to cancel.
+        busy = true;
+        if (sendButton != null) {
+            sendButton.setEnabled(false);
+            sendButton.setAlpha(0.5f);
+        }
+        addBubble("user", "\uD83C\uDFA4  " + getString(R.string.ul_voice_message));
+        final TextView pending = addBubble("assistant", getString(R.string.ai_thinking));
+        AiChat.send(getApplicationContext(), "", "", path, new AiChat.Listener() {
+            @Override
+            public void onReply(final String reply) {
+                main.post(new Runnable() {
+                    @Override
+                    public void run() {
+                        busy = false;
+                        if (sendButton != null) {
+                            sendButton.setEnabled(true);
+                            sendButton.setAlpha(1f);
+                        }
+                        if (pending != null && pending.getParent() != null) {
+                            pending.setText(reply);
+                        } else {
+                            addBubble("assistant", reply);
+                        }
+                        scrollDown();
+                        speak(reply);
+                    }
+                });
             }
-        }
+        });
     }
 
     private TextView panelButton(String text, boolean primary) {

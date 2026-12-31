@@ -487,6 +487,20 @@ public class AiSettingsActivity extends Activity {
         });
         content.addView(speed);
 
+        content.addView(UltronUi.caption(this, getString(R.string.ul_tts_engine)));
+        String[] engines = {getString(R.string.ul_tts_phone), getString(R.string.ul_tts_model)};
+        addCard(UltronUi.segmented(this, engines, AiConfig.voiceModel(this) ? 1 : 0,
+                new UltronUi.Pick() {
+                    @Override
+                    public void picked(int index) {
+                        AiConfig.setVoiceModel(AiSettingsActivity.this, index == 1);
+                        build();
+                    }
+                }), 8);
+        TextView ttsNote = note(getString(R.string.ul_tts_note), 13f, UltronUi.DIM);
+        ttsNote.setPadding(Ui.dp(this, 4), 0, Ui.dp(this, 4), Ui.dp(this, 14));
+        content.addView(ttsNote);
+
         gap(10);
         LinearLayout card = UltronUi.card(this);
         LinearLayout row = new LinearLayout(this);

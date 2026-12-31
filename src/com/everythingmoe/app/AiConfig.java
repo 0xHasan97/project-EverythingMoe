@@ -74,6 +74,15 @@ final class AiConfig {
         return prefs(context).getBoolean("speakReplies", true);
     }
 
+    /** True when replies are spoken by the on-phone LFM3 Omni server instead of phone TTS. */
+    static boolean voiceModel(Context context) {
+        return "model".equals(prefs(context).getString("voiceEngine", "phone"));
+    }
+
+    static void setVoiceModel(Context context, boolean value) {
+        prefs(context).edit().putString("voiceEngine", value ? "model" : "phone").apply();
+    }
+
     static void setSpeakReplies(Context context, boolean value) {
         prefs(context).edit().putBoolean("speakReplies", value).apply();
     }

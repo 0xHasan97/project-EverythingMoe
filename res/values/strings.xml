@@ -678,6 +678,14 @@
     <string name="ul_pc_missing">Add the address of your PC first.</string>
     <string name="ul_lang_speak">Language you speak</string>
     <string name="ul_voice">Voice</string>
+    <string name="ul_tts_engine">Voice output</string>
+    <string name="ul_tts_phone">Phone voice</string>
+    <string name="ul_tts_model">LFM3 Omni voice</string>
+    <string name="ul_tts_note">Phone voice uses Android text-to-speech. LFM3 Omni voice asks the on-phone server for the sound through its speech endpoint. It needs the LFM3 Omni model, a running server and a llama.cpp build with LFM3 Omni speech support. If the model does not answer, the phone voice is used.</string>
+    <string name="ul_voice_message">Voice message</string>
+    <string name="ul_voice_play">Play</string>
+    <string name="ul_voice_rec">Listening… tap the mic again to stop</string>
+    <string name="ul_mic_failed">The microphone could not record. Try again.</string>
     <string name="ul_male">Male</string>
     <string name="ul_female">Female</string>
     <string name="ul_speed">Speaking speed</string>

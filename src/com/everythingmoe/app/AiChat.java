@@ -17,6 +17,8 @@ final class AiChat {
         final String content;
         /** Local JPEG file for a picture or screen capture, or an empty string. */
         final String image;
+        /** Local WAV file for a voice message, or an empty string. */
+        final String audio;
         /** Emoji reaction, or an empty string. */
         String react;
 
@@ -25,14 +27,23 @@ final class AiChat {
         }
 
         Msg(String role, String content, String image) {
+            this(role, content, image, "");
+        }
+
+        Msg(String role, String content, String image, String audio) {
             this.role = role;
             this.content = content == null ? "" : content;
             this.image = image == null ? "" : image;
+            this.audio = audio == null ? "" : audio;
             this.react = "";
         }
 
         boolean hasImage() {
             return image.length() > 0;
+        }
+
+        boolean hasAudio() {
+            return audio.length() > 0;
         }
     }
 
@@ -52,7 +63,7 @@ final class AiChat {
      * anything else goes to the configured AI providers and the final answer is saved.
      */
     static void send(final Context context, final String rawText, final Listener listener) {
-        send(context, rawText, "", listener);
+        send(context, rawText, "", "", listener);
     }
 
     /**
@@ -62,24 +73,36 @@ final class AiChat {
      */
     static void send(final Context context, final String rawText, final String imagePath,
                      final Listener listener) {
+        send(context, rawText, imagePath, "", listener);
+    }
+
+    /**
+     * Same as above with a voice message (audioPath, a WAV file from the system
+     * microphone). A voice message goes straight to the AI, never to phone commands.
+     */
+    static void send(final Context context, final String rawText, final String imagePath,
+                     final String audioPath, final Listener listener) {
         final String text = rawText == null ? "" : rawText.trim();
         final String image = imagePath == null ? "" : imagePath.trim();
-        if (text.length() == 0 && image.length() == 0) {
+        final String audio = audioPath == null ? "" : audioPath.trim();
+        if (text.length() == 0 && image.length() == 0 && audio.length() == 0) {
             return;
         }
         final Context app = context.getApplicationContext();
-        String shown = text.length() > 0 ? text : app.getString(R.string.ul_photo_message);
-        AiChats.append(app, "user", shown, image);
+        String shown = text.length() > 0 ? text
+                : (image.length() > 0 ? app.getString(R.string.ul_photo_message) : "");
+        AiChats.append(app, "user", shown, image, audio);
         Bg.io(new Runnable() {
             @Override
             public void run() {
                 final String reply;
                 List<Msg> list = AiChats.currentMessages(app);
+                boolean plain = image.length() == 0 && audio.length() == 0;
                 Commands.Command command = Commands.parse(text);
                 String answer;
-                if (image.length() == 0 && command.kind == Commands.Kind.HELP) {
+                if (plain && command.kind == Commands.Kind.HELP) {
                     answer = Commands.help();
-                } else if (image.length() == 0 && command.kind != Commands.Kind.UNKNOWN) {
+                } else if (plain && command.kind != Commands.Kind.UNKNOWN) {
                     answer = AiActions.run(app, command);
                     AiChats.logActivity(app, text + " \u2192 " + answer);
                 } else if (!AiConfig.configured(app)) {
@@ -87,7 +110,7 @@ final class AiChat {
                 } else {
                     try {
                         String ai = AiClient.complete(app, AiConfig.systemPrompt(app), list);
-                        String action = image.length() == 0 ? Commands.aiCommand(ai) : null;
+                        String action = plain ? Commands.aiCommand(ai) : null;
                         if (action != null) {
                             answer = AiActions.run(app, Commands.parse(action));
                             AiChats.logActivity(app, action + " \u2192 " + answer);
