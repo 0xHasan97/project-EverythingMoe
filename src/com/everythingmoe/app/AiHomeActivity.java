@@ -204,12 +204,23 @@ public class AiHomeActivity extends Activity {
         mode.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                int base = tempLook < 0 ? AiConfig.look(AiHomeActivity.this) : tempLook;
-                tempLook = (base + 1) % 3;
-                orb.setLook(tempLook);
-                int[] names = {R.string.ul_look_neural, R.string.ul_look_web, R.string.ul_look_humanoid};
+                org.json.JSONArray models = AiConfig.allModels(AiHomeActivity.this);
+                String currentId = AiConfig.selectedModelId(AiHomeActivity.this);
+                int next = 0;
+                for (int i = 0; i < models.length(); i++) {
+                    org.json.JSONObject item = models.optJSONObject(i);
+                    if (item != null && currentId.equals(item.optString("id"))) {
+                        next = (i + 1) % models.length();
+                    }
+                }
+                org.json.JSONObject picked = models.optJSONObject(next);
+                if (picked == null) {
+                    return;
+                }
+                AiConfig.selectModel(AiHomeActivity.this, picked.optString("id"));
+                AiConfig.applyModel(AiHomeActivity.this, orb);
                 Toast.makeText(AiHomeActivity.this,
-                        getString(R.string.ul_look_now, getString(names[tempLook])),
+                        getString(R.string.ul_look_now, picked.optString("name")),
                         Toast.LENGTH_SHORT).show();
             }
         });
@@ -247,17 +258,42 @@ public class AiHomeActivity extends Activity {
         orb = new Orb3DView(this);
         orbHolder.addView(orb, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-        orbHolder.setContentDescription(getString(R.string.ul_tap_core));
-        orbHolder.setOnClickListener(new View.OnClickListener() {
+        orbHolder.setContentDescription(getString(R.string.ul_double_tap_core));
+        orbHolder.setOnTouchListener(new View.OnTouchListener() {
+            long lastTap;
+            float downX;
+            float downY;
+
             @Override
-            public void onClick(View v) {
-                listen("home");
+            public boolean onTouch(View v, android.view.MotionEvent event) {
+                int action = event.getActionMasked();
+                if (action == android.view.MotionEvent.ACTION_DOWN) {
+                    downX = event.getX();
+                    downY = event.getY();
+                    return true;
+                }
+                if (action == android.view.MotionEvent.ACTION_UP) {
+                    if (Math.abs(event.getX() - downX) > Ui.dp(AiHomeActivity.this, 24)
+                            || Math.abs(event.getY() - downY) > Ui.dp(AiHomeActivity.this, 24)) {
+                        lastTap = 0;
+                        return true;
+                    }
+                    long now = System.currentTimeMillis();
+                    if (now - lastTap < 340) {
+                        lastTap = 0;
+                        listen("home");
+                    } else {
+                        lastTap = now;
+                    }
+                    return true;
+                }
+                return true;
             }
         });
         homeLayer.addView(orbHolder, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
 
-        TextView tap = UltronUi.word(this, getString(R.string.ul_tap_core), 13.5f, UltronUi.DIM, false);
+        TextView tap = UltronUi.word(this, getString(R.string.ul_double_tap_core), 13.5f, UltronUi.DIM, false);
         tap.setGravity(Gravity.CENTER);
         homeLayer.addView(tap, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
@@ -331,7 +367,7 @@ public class AiHomeActivity extends Activity {
         homeLayer.addView(attachChip, chipWrap);
         updateAttachChip();
 
-        // Ask bar: attach, camera, text, mic, send.
+        // Ask bar: screen share, camera, text, mic, send.
         LinearLayout bar = new LinearLayout(this);
         bar.setOrientation(LinearLayout.HORIZONTAL);
         bar.setGravity(Gravity.CENTER_VERTICAL);
@@ -342,18 +378,18 @@ public class AiHomeActivity extends Activity {
         bar.setBackground(barBg);
         bar.setPadding(Ui.dp(this, 6), Ui.dp(this, 6), Ui.dp(this, 6), Ui.dp(this, 6));
 
-        ImageView attach = new ImageView(this);
-        attach.setImageResource(R.drawable.ic_attach);
-        attach.setColorFilter(0xFFF4ECE6);
-        attach.setPadding(Ui.dp(this, 8), Ui.dp(this, 8), Ui.dp(this, 8), Ui.dp(this, 8));
-        attach.setContentDescription(getString(R.string.ul_attach));
-        attach.setOnClickListener(new View.OnClickListener() {
+        ImageView screenShare = new ImageView(this);
+        screenShare.setImageResource(R.drawable.ic_screen_share);
+        screenShare.setColorFilter(0xFFF4ECE6);
+        screenShare.setPadding(Ui.dp(this, 8), Ui.dp(this, 8), Ui.dp(this, 8), Ui.dp(this, 8));
+        screenShare.setContentDescription(getString(R.string.ul_attach_screen));
+        screenShare.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                attachSheet();
+                shareScreen();
             }
         });
-        bar.addView(attach, new LinearLayout.LayoutParams(Ui.dp(this, 38), Ui.dp(this, 38)));
+        bar.addView(screenShare, new LinearLayout.LayoutParams(Ui.dp(this, 38), Ui.dp(this, 38)));
 
         ImageView cam = new ImageView(this);
         cam.setImageResource(R.drawable.ic_camera);
@@ -473,16 +509,11 @@ public class AiHomeActivity extends Activity {
             hint.setText(R.string.ul_hint_ready);
         }
         chipPilot.setVisibility(PilotService.connected() ? View.VISIBLE : View.GONE);
-        orb.setColour(AiConfig.colourValue(this));
-        orb.setLook(tempLook < 0 ? AiConfig.look(this) : tempLook);
+        AiConfig.applyModel(this, orb);
     }
 
     private void openCamera() {
-        try {
-            startActivity(new Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA));
-        } catch (ActivityNotFoundException e) {
-            Toast.makeText(this, R.string.ul_camera_missing, Toast.LENGTH_SHORT).show();
-        }
+        attachCamera();
     }
 
     private void openPilot() {
@@ -638,19 +669,7 @@ public class AiHomeActivity extends Activity {
 
     private void attachCamera() {
         try {
-            File file = new File(new File(getCacheDir(), "saved"), "attach_cam.jpg");
-            File parent = file.getParentFile();
-            if (parent != null && !parent.exists()) {
-                parent.mkdirs();
-            }
-            if (file.exists()) {
-                file.delete();
-            }
-            Uri uri = FileProvider.getUriForFile(this, "com.everythingmoe.app.files", file);
-            Intent intent = new Intent(MediaStore.ACTION_IMAGE_CAPTURE);
-            intent.putExtra(MediaStore.EXTRA_OUTPUT, uri);
-            intent.addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION | Intent.FLAG_GRANT_READ_URI_PERMISSION);
-            startActivityForResult(intent, REQ_ATTACH_CAMERA);
+            startActivityForResult(new Intent(this, AiCamActivity.class), REQ_ATTACH_CAMERA);
         } catch (Exception e) {
             Toast.makeText(this, R.string.ul_camera_missing, Toast.LENGTH_SHORT).show();
         }
@@ -716,6 +735,10 @@ public class AiHomeActivity extends Activity {
     }
 
     private void saveImageFromFile(final File source) {
+        saveImageFromFile(source, "");
+    }
+
+    private void saveImageFromFile(final File source, final String prompt) {
         Bg.io(new Runnable() {
             @Override
             public void run() {
@@ -735,8 +758,12 @@ public class AiHomeActivity extends Activity {
                         if (path.length() > 0) {
                             attachImage = path;
                             updateAttachChip();
-                            Toast.makeText(AiHomeActivity.this, R.string.ul_attached,
-                                    Toast.LENGTH_SHORT).show();
+                            if (prompt != null && prompt.length() > 0) {
+                                sendText(prompt);
+                            } else {
+                                Toast.makeText(AiHomeActivity.this, R.string.ul_attached,
+                                        Toast.LENGTH_SHORT).show();
+                            }
                         } else {
                             Toast.makeText(AiHomeActivity.this, R.string.ul_attach_failed,
                                     Toast.LENGTH_SHORT).show();
@@ -944,8 +971,12 @@ public class AiHomeActivity extends Activity {
             saveImageFromUri(data.getData());
             return;
         }
-        if (requestCode == REQ_ATTACH_CAMERA && resultCode == RESULT_OK) {
-            saveImageFromFile(new File(new File(getCacheDir(), "saved"), "attach_cam.jpg"));
+        if (requestCode == REQ_ATTACH_CAMERA && resultCode == RESULT_OK && data != null) {
+            String camPath = data.getStringExtra(AiCamActivity.EXTRA_PATH);
+            String camPrompt = data.getStringExtra(AiCamActivity.EXTRA_PROMPT);
+            if (camPath != null && camPath.length() > 0) {
+                saveImageFromFile(new File(camPath), camPrompt == null ? "" : camPrompt);
+            }
             return;
         }
         if (requestCode == REQ_SCREEN_CONSENT && resultCode == RESULT_OK && data != null) {

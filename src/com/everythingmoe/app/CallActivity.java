@@ -167,6 +167,9 @@ public class CallActivity extends Activity implements CallSession.Listener {
     private LinearLayout selBar;
     private android.widget.PopupWindow reactPopup;
     private android.widget.HorizontalScrollView selScroll;
+    private final java.util.TreeSet<Integer> selSet = new java.util.TreeSet<Integer>();
+    private final java.util.HashMap<Integer, View> bubbleViews = new java.util.HashMap<Integer, View>();
+    private String selChatId = "";
     private int selEntry = -1;
     private String callReply = "";
     private Object netWatch;
@@ -1950,10 +1953,21 @@ public class CallActivity extends Activity implements CallSession.Listener {
         List<CallSession.Entry> entries = session.entries(id);
         shownEntries.clear();
         shownEntries.addAll(entries);
-        if (selEntry >= entries.size()) {
+        if (!id.equals(selChatId)) {
+            selChatId = id;
+            selSet.clear();
             selEntry = -1;
         }
-        buildSelBar();
+        java.util.Iterator<Integer> aliveIt = selSet.iterator();
+        while (aliveIt.hasNext()) {
+            if (aliveIt.next() >= entries.size()) {
+                aliveIt.remove();
+            }
+        }
+        if (selSet.isEmpty()) {
+            selEntry = -1;
+        }
+        bubbleViews.clear();
         for (int i = 0; i < entries.size(); i++) {
             addBubble(chatList, entries.get(i), i);
         }
@@ -1961,6 +1975,7 @@ public class CallActivity extends Activity implements CallSession.Listener {
         if (!pending.isEmpty()) {
             addPending(chatList, pending);
         }
+        buildSelBar();
         if (chatList.getChildCount() == 0) {
             TextView empty = centered("No messages yet. Say hello or share a file \u2014 it works without internet.",
                     12.5f, Ui.TEXT_DIM);
@@ -1968,11 +1983,11 @@ public class CallActivity extends Activity implements CallSession.Listener {
             empty.setPadding(dp(20), dp(28), dp(20), dp(20));
             chatList.addView(empty, matchWrap());
         }
-        if (chatScroll != null) {
+        if (chatScroll != null && selSet.isEmpty()) {
             chatScroll.post(new Runnable() {
                 @Override
                 public void run() {
-                    if (chatScroll != null) {
+                    if (chatScroll != null && selSet.isEmpty()) {
                         chatScroll.fullScroll(View.FOCUS_DOWN);
                     }
                 }
@@ -2007,7 +2022,21 @@ public class CallActivity extends Activity implements CallSession.Listener {
     }
 
     private void selectEntry(int index) {
-        selEntry = selEntry == index ? -1 : index;
+        if (selSet.contains(index)) {
+            selSet.remove(index);
+        } else {
+            selSet.add(index);
+        }
+        selEntry = index;
+        if (selSet.isEmpty()) {
+            selEntry = -1;
+        }
+        refreshChat();
+    }
+
+    private void clearSelection() {
+        selSet.clear();
+        selEntry = -1;
         refreshChat();
     }
 
@@ -2016,35 +2045,77 @@ public class CallActivity extends Activity implements CallSession.Listener {
             return;
         }
         selBar.removeAllViews();
-        boolean show = selEntry >= 0 && selEntry < shownEntries.size();
-        if (selScroll != null) {
-            selScroll.setVisibility(show ? View.VISIBLE : View.GONE);
+        java.util.Iterator<Integer> it = selSet.iterator();
+        while (it.hasNext()) {
+            if (it.next() >= shownEntries.size()) {
+                it.remove();
+            }
         }
-        selBar.setVisibility(show ? View.VISIBLE : View.GONE);
-        if (!show) {
+        if (selSet.isEmpty()) {
+            selEntry = -1;
+            if (selScroll != null) {
+                selScroll.setVisibility(View.GONE);
+            }
+            selBar.setVisibility(View.GONE);
             return;
         }
-        final CallSession.Entry entry = shownEntries.get(selEntry);
-        final int index = selEntry;
-        selBar.addView(selAction(R.drawable.ic_reply, "Reply", Ui.TEXT, new Runnable() {
-            @Override
-            public void run() {
-                String quote = entry.text.length() > 0 ? entry.text : entry.name;
-                quote = quote.replace('\n', ' ').trim();
-                if (quote.length() > 80) {
-                    quote = quote.substring(0, 80) + "\u2026";
-                }
-                callReply = quote;
-                selEntry = -1;
-                refreshChat();
-                say("Reply ready. Type the answer and send.");
-                if (chatInput != null) {
-                    chatInput.requestFocus();
-                }
+        boolean multi = selSet.size() > 1;
+        if (multi) {
+            if (selScroll != null) {
+                selScroll.setVisibility(View.VISIBLE);
             }
-        }));
-        if (entry.text.length() > 0) {
-            selBar.addView(selAction(R.drawable.ic_copy, "Copy", Ui.TEXT, new Runnable() {
+            selBar.setVisibility(View.VISIBLE);
+            fillSelBar(selBar, true);
+        } else {
+            if (selScroll != null) {
+                selScroll.setVisibility(View.GONE);
+            }
+            selBar.setVisibility(View.GONE);
+        }
+    }
+
+    /** Fills the action bar. Single selection has all actions; multi has shared actions. */
+    private void fillSelBar(LinearLayout bar, final boolean multi) {
+        if (!multi) {
+            final int index = selSet.first();
+            if (index >= shownEntries.size()) {
+                return;
+            }
+            final CallSession.Entry entry = shownEntries.get(index);
+            bar.addView(selAction(R.drawable.ic_reply, "Reply", Ui.TEXT, new Runnable() {
+                @Override
+                public void run() {
+                    String quote = entry.text.length() > 0 ? entry.text : entry.name;
+                    quote = quote.replace('\n', ' ').trim();
+                    if (quote.length() > 80) {
+                        quote = quote.substring(0, 80) + "\u2026";
+                    }
+                    callReply = quote;
+                    clearSelection();
+                    say("Reply ready. Type the answer and send.");
+                    if (chatInput != null) {
+                        chatInput.requestFocus();
+                    }
+                }
+            }));
+        }
+        final StringBuilder copies = new StringBuilder();
+        final java.util.ArrayList<Integer> ids = new java.util.ArrayList<Integer>();
+        for (Integer idx : selSet) {
+            if (idx >= shownEntries.size()) {
+                continue;
+            }
+            CallSession.Entry each = shownEntries.get(idx);
+            ids.add(idx);
+            if (each.text != null && each.text.length() > 0) {
+                if (copies.length() > 0) {
+                    copies.append('\n');
+                }
+                copies.append(each.text);
+            }
+        }
+        if (copies.length() > 0) {
+            bar.addView(selAction(R.drawable.ic_copy, "Copy", Ui.TEXT, new Runnable() {
                 @Override
                 public void run() {
                     try {
@@ -2052,46 +2123,51 @@ public class CallActivity extends Activity implements CallSession.Listener {
                                 (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
                         if (clipboard != null) {
                             clipboard.setPrimaryClip(
-                                    android.content.ClipData.newPlainText("message", entry.text));
+                                    android.content.ClipData.newPlainText("message", copies.toString()));
                             say("Copied.");
                         }
                     } catch (Exception e) {
                         say("Could not copy.");
                     }
-                    selEntry = -1;
-                    refreshChat();
+                    clearSelection();
                 }
             }));
         }
-        selBar.addView(selAction(R.drawable.ic_react, "React", Ui.TEXT, new Runnable() {
+        bar.addView(selAction(R.drawable.ic_react, "React", Ui.TEXT, new Runnable() {
             @Override
             public void run() {
-                showReactPicker(entry, index);
-            }
-        }));
-        if (entry.path.length() > 0 && new File(entry.path).exists()) {
-            selBar.addView(selAction(R.drawable.ic_save, "Save", Ui.TEXT, new Runnable() {
-                @Override
-                public void run() {
-                    saveFile(new File(entry.path), entry.name);
-                    selEntry = -1;
-                    refreshChat();
+                int[] picked = new int[ids.size()];
+                for (int i = 0; i < ids.size(); i++) {
+                    picked[i] = ids.get(i);
                 }
-            }));
-        }
-        selBar.addView(selAction(R.drawable.ic_delete, "Delete", Ui.RED, new Runnable() {
-            @Override
-            public void run() {
-                session.deleteEntry(shownId, index);
-                selEntry = -1;
-                refreshChat();
+                showReactPicker(picked);
             }
         }));
-        selBar.addView(selAction(R.drawable.ic_close, "Close", Ui.TEXT_DIM, new Runnable() {
+        if (!multi && !ids.isEmpty()) {
+            final CallSession.Entry only = shownEntries.get(ids.get(0));
+            if (only.path.length() > 0 && new File(only.path).exists()) {
+                bar.addView(selAction(R.drawable.ic_save, "Save", Ui.TEXT, new Runnable() {
+                    @Override
+                    public void run() {
+                        saveFile(new File(only.path), only.name);
+                        clearSelection();
+                    }
+                }));
+            }
+        }
+        bar.addView(selAction(R.drawable.ic_delete, "Delete", Ui.RED, new Runnable() {
             @Override
             public void run() {
-                selEntry = -1;
-                refreshChat();
+                for (int i = ids.size() - 1; i >= 0; i--) {
+                    session.deleteEntry(shownId, ids.get(i));
+                }
+                clearSelection();
+            }
+        }));
+        bar.addView(selAction(R.drawable.ic_close, "Close", Ui.TEXT_DIM, new Runnable() {
+            @Override
+            public void run() {
+                clearSelection();
             }
         }));
     }
@@ -2123,19 +2199,17 @@ public class CallActivity extends Activity implements CallSession.Listener {
         return item;
     }
 
-    /** A small floating emoji window over the chat, like a quick reaction strip. */
-    private void showReactPicker(final CallSession.Entry entry, final int index) {
-        if (reactPopup != null) {
-            try {
-                reactPopup.dismiss();
-            } catch (Exception e) {
-                // Already closed.
-            }
+    /** A small floating emoji strip just above the selected bubble(s). */
+    private void showReactPicker(final int[] indexes) {
+        if (indexes.length == 0) {
+            return;
         }
+        closeReactPicker();
         LinearLayout box = row();
         box.setGravity(Gravity.CENTER_VERTICAL);
         box.setBackground(Ui.rounded(this, 0xFF231D1C, Ui.STROKE, 30f));
         box.setPadding(dp(8), dp(6), dp(8), dp(6));
+        box.setElevation(dp(10));
         final String[] emojis = {"\uD83D\uDC4D", "\u2764\uFE0F", "\uD83D\uDE02",
                 "\uD83D\uDE2E", "\uD83D\uDE22", "\uD83D\uDD25"};
         for (final String emoji : emojis) {
@@ -2145,25 +2219,40 @@ public class CallActivity extends Activity implements CallSession.Listener {
             button.setOnClickListener(new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
-                    session.reactEntry(shownId, index, emoji);
-                    selEntry = -1;
+                    for (int each : indexes) {
+                        if (each < shownEntries.size()) {
+                            session.reactEntry(shownId, each, emoji);
+                        }
+                    }
                     closeReactPicker();
-                    refreshChat();
+                    clearSelection();
                 }
             });
             box.addView(button);
         }
-        if (entry.react != null && entry.react.length() > 0) {
+        boolean hasReact = false;
+        for (int each : indexes) {
+            if (each < shownEntries.size()) {
+                CallSession.Entry entry = shownEntries.get(each);
+                if (entry.react != null && entry.react.length() > 0) {
+                    hasReact = true;
+                }
+            }
+        }
+        if (hasReact) {
             TextView remove = text("\u2715", 18f, Ui.TEXT_DIM, false);
             remove.setGravity(Gravity.CENTER);
             remove.setPadding(dp(12), dp(8), dp(12), dp(8));
             remove.setOnClickListener(new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
-                    session.reactEntry(shownId, index, "");
-                    selEntry = -1;
+                    for (int each : indexes) {
+                        if (each < shownEntries.size()) {
+                            session.reactEntry(shownId, each, "");
+                        }
+                    }
                     closeReactPicker();
-                    refreshChat();
+                    clearSelection();
                 }
             });
             box.addView(remove);
@@ -2183,9 +2272,21 @@ public class CallActivity extends Activity implements CallSession.Listener {
             }
         });
         reactPopup = popup;
-        View anchor = selBar != null ? selBar : content;
+        View anchor = null;
+        for (int i = indexes.length - 1; i >= 0 && anchor == null; i--) {
+            anchor = bubbleViews.get(indexes[i]);
+        }
+        box.measure(View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED),
+                View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
         try {
-            popup.showAtLocation(anchor, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL, 0, dp(92));
+            if (anchor != null) {
+                int dx = (anchor.getWidth() - box.getMeasuredWidth()) / 2;
+                popup.showAsDropDown(anchor, dx,
+                        -(anchor.getHeight() + box.getMeasuredHeight() + dp(8)));
+            } else {
+                View fallback = selBar != null ? selBar : content;
+                popup.showAtLocation(fallback, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL, 0, dp(92));
+            }
         } catch (Exception e) {
             reactPopup = null;
         }
@@ -2221,6 +2322,12 @@ public class CallActivity extends Activity implements CallSession.Listener {
         int stroke = out ? Ui.ACCENT : Ui.STROKE;
         int ink = out ? Ui.ON_ACCENT : Ui.TEXT;
         int dim = out ? Ui.withAlpha(Ui.ON_ACCENT, 0.75f) : Ui.TEXT_DIM;
+        final boolean chosen = selSet.contains(index);
+        if (chosen) {
+            fill = out ? 0xFF2F55B8 : 0xFF3A2E2A;
+            stroke = 0xFFF4ECE6;
+            dim = out ? Ui.withAlpha(Ui.ON_ACCENT, 0.9f) : Ui.TEXT;
+        }
         int screenWidth = getResources().getDisplayMetrics().widthPixels;
         int maxBubble = (int) (screenWidth * 0.78f);
 
@@ -2236,6 +2343,15 @@ public class CallActivity extends Activity implements CallSession.Listener {
                 return true;
             }
         });
+        bubble.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                if (!selSet.isEmpty()) {
+                    selectEntry(index);
+                }
+            }
+        });
+        bubbleViews.put(index, bubble);
 
         if (entry.kind == CallSession.TEXT) {
             TextView message = text(entry.text, 15f, ink, false);
@@ -2264,6 +2380,10 @@ public class CallActivity extends Activity implements CallSession.Listener {
             picture.setOnClickListener(new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
+                    if (!selSet.isEmpty()) {
+                        selectEntry(index);
+                        return;
+                    }
                     showPhoto(entry);
                 }
             });
@@ -2286,6 +2406,10 @@ public class CallActivity extends Activity implements CallSession.Listener {
             View.OnClickListener listen = new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
+                    if (!selSet.isEmpty()) {
+                        selectEntry(index);
+                        return;
+                    }
                     playVoice(entry, play);
                 }
             };
@@ -2327,6 +2451,10 @@ public class CallActivity extends Activity implements CallSession.Listener {
                 holder.setOnClickListener(new View.OnClickListener() {
                     @Override
                     public void onClick(View v) {
+                        if (!selSet.isEmpty()) {
+                            selectEntry(index);
+                            return;
+                        }
                         openFile(file, entry.name);
                     }
                 });
@@ -2363,6 +2491,10 @@ public class CallActivity extends Activity implements CallSession.Listener {
             fileRow.setOnClickListener(new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
+                    if (!selSet.isEmpty()) {
+                        selectEntry(index);
+                        return;
+                    }
                     if (video && file.exists()) {
                         openFile(file, entry.name);
                     } else {
@@ -2392,7 +2524,33 @@ public class CallActivity extends Activity implements CallSession.Listener {
         LinearLayout.LayoutParams bubbleParams = wrap();
         bubbleParams.setMargins(dp(4), dp(3), dp(4), dp(3));
         line.addView(bubble, bubbleParams);
+        if (chosen) {
+            TextView tick = text("\u2713", 13f, Ui.ON_ACCENT, true);
+            tick.setGravity(Gravity.CENTER);
+            tick.setBackground(Ui.circle(Ui.ACCENT, 20f));
+            tick.setPadding(dp(5), dp(3), dp(5), dp(3));
+            LinearLayout.LayoutParams tickParams = wrap();
+            tickParams.gravity = Gravity.CENTER_VERTICAL;
+            tickParams.setMargins(dp(2), 0, dp(2), 0);
+            if (out) {
+                line.addView(tick, 0, tickParams);
+            } else {
+                line.addView(tick, tickParams);
+            }
+        }
         list.addView(line, matchWrap());
+        if (chosen && selSet.size() == 1) {
+            LinearLayout card = row();
+            card.setGravity(Gravity.CENTER_VERTICAL);
+            card.setBackground(Ui.rounded(this, 0xFF231D1C, Ui.STROKE, 26f));
+            card.setPadding(dp(4), dp(2), dp(4), dp(2));
+            card.setElevation(dp(8));
+            fillSelBar(card, false);
+            LinearLayout.LayoutParams cardLp = wrap();
+            cardLp.setMargins(dp(2), dp(2), dp(2), dp(6));
+            cardLp.gravity = out ? Gravity.END : Gravity.START;
+            list.addView(card, cardLp);
+        }
     }
 
     private View.OnLongClickListener saveAction(final CallSession.Entry entry) {

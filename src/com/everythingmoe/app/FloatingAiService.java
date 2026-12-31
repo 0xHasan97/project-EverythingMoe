@@ -47,6 +47,23 @@ public class FloatingAiService extends Service {
 
     private WindowManager wm;
     private View bubble;
+    private Orb3DView bubbleOrb;
+    private final android.content.SharedPreferences.OnSharedPreferenceChangeListener modelWatcher =
+            new android.content.SharedPreferences.OnSharedPreferenceChangeListener() {
+                @Override
+                public void onSharedPreferenceChanged(android.content.SharedPreferences prefs,
+                        String key) {
+                    final Orb3DView view = bubbleOrb;
+                    if (view != null) {
+                        main.post(new Runnable() {
+                            @Override
+                            public void run() {
+                                AiConfig.applyModel(FloatingAiService.this, view);
+                            }
+                        });
+                    }
+                }
+            };
     private WindowManager.LayoutParams bubbleParams;
     private View panel;
     private LinearLayout messages;
@@ -72,6 +89,7 @@ public class FloatingAiService extends Service {
         super.onCreate();
         Themes.apply(this);
         wm = (WindowManager) getSystemService(WINDOW_SERVICE);
+        AiConfig.watch(this, modelWatcher);
         tts = new TextToSpeech(this, new TextToSpeech.OnInitListener() {
             @Override
             public void onInit(int status) {
@@ -123,6 +141,7 @@ public class FloatingAiService extends Service {
     @Override
     public void onDestroy() {
         running = false;
+        AiConfig.unwatch(this, modelWatcher);
         closePanel();
         removeBubble();
         micRec.cancel();
@@ -142,14 +161,21 @@ public class FloatingAiService extends Service {
 
     private void showBubble() {
         final DisplayMetrics metrics = getResources().getDisplayMetrics();
-        final int size = dp(56);
+        final int size = dp(62);
         final FrameLayout box = new FrameLayout(this);
-        TextView glyph = Ui.label(this, getString(R.string.ai_bubble_label), 17f, Ui.ON_ACCENT, true);
-        glyph.setGravity(Gravity.CENTER);
-        box.setBackground(Ui.circle(Ui.ACCENT, 28f));
+        android.graphics.drawable.GradientDrawable bubbleBg =
+                new android.graphics.drawable.GradientDrawable();
+        bubbleBg.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+        bubbleBg.setColor(0xCC170B09);
+        bubbleBg.setStroke(Math.max(1, dp(1)), 0x99FF5A4A);
+        box.setBackground(bubbleBg);
         box.setElevation(dp(6));
-        box.addView(glyph, new FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        bubbleOrb = new Orb3DView(this);
+        FrameLayout.LayoutParams orbLp = new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
+        orbLp.setMargins(dp(4), dp(4), dp(4), dp(4));
+        box.addView(bubbleOrb, orbLp);
+        AiConfig.applyModel(this, bubbleOrb);
         int type = Build.VERSION.SDK_INT >= 26
                 ? WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
                 : WindowManager.LayoutParams.TYPE_PHONE;
@@ -250,6 +276,7 @@ public class FloatingAiService extends Service {
             }
         }
         bubble = null;
+        bubbleOrb = null;
         bubbleParams = null;
     }
 

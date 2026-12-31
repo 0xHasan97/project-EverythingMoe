@@ -36,9 +36,12 @@ public class AiSettingsActivity extends Activity {
     static final String PAGE_SUPPORT = "support";
     static final String PAGE_ABOUT = "about";
 
+    private static final int REQ_MODEL_PICTURE = 781;
     private LinearLayout content;
     private String page;
     private boolean showPcFields;
+    private EditText addSource;
+    private TextView addPictureNote;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -613,44 +616,86 @@ public class AiSettingsActivity extends Activity {
     // ---------------------------------------------------------------- Look and theme
 
     private void buildLook() {
-        content.addView(UltronUi.caption(this, getString(R.string.ul_default_look)));
-        int[] titles = {R.string.ul_look_neural, R.string.ul_look_web, R.string.ul_look_humanoid};
-        int[] subs = {R.string.ul_look_neural_sub, R.string.ul_look_web_sub,
-                R.string.ul_look_humanoid_sub};
-        LinearLayout looks = UltronUi.card(this);
-        int selected = AiConfig.look(this);
-        for (int i = 0; i < titles.length; i++) {
-            if (i > 0) {
-                UltronUi.divider(looks);
+        content.addView(UltronUi.caption(this, getString(R.string.ul_models_caption)));
+        org.json.JSONArray models = AiConfig.allModels(this);
+        String selected = AiConfig.selectedModelId(this);
+        LinearLayout list = UltronUi.card(this);
+        for (int i = 0; i < models.length(); i++) {
+            final org.json.JSONObject item = models.optJSONObject(i);
+            if (item == null) {
+                continue;
             }
-            final int index = i;
+            if (i > 0) {
+                UltronUi.divider(list);
+            }
+            final String id = item.optString("id");
+            final boolean builtin = item.optBoolean("builtin", false);
             LinearLayout row = new LinearLayout(this);
             row.setOrientation(LinearLayout.HORIZONTAL);
             row.setGravity(Gravity.CENTER_VERTICAL);
-            row.setPadding(Ui.dp(this, 20), Ui.dp(this, 16), Ui.dp(this, 18), Ui.dp(this, 16));
+            row.setPadding(Ui.dp(this, 20), Ui.dp(this, 14), Ui.dp(this, 10), Ui.dp(this, 14));
             LinearLayout block = new LinearLayout(this);
             block.setOrientation(LinearLayout.VERTICAL);
-            block.addView(UltronUi.word(this, getString(titles[i]), 18f, UltronUi.TEXT, true));
-            TextView sub = UltronUi.word(this, getString(subs[i]), 13f, UltronUi.DIM, false);
+            block.addView(UltronUi.word(this, item.optString("name"), 18f, UltronUi.TEXT, true));
+            TextView sub = UltronUi.word(this, AiConfig.modelKindLabel(this, item) + " \u00B7 "
+                    + getString(builtin ? R.string.ul_model_builtin : R.string.ul_model_custom),
+                    13f, UltronUi.DIM, false);
             sub.setPadding(0, Ui.dp(this, 2), 0, 0);
             block.addView(sub);
             row.addView(block, new LinearLayout.LayoutParams(0,
                     ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            TextView rename = UltronUi.word(this, "\u270E", 18f, UltronUi.DIM, false);
+            rename.setGravity(Gravity.CENTER);
+            rename.setPadding(Ui.dp(this, 10), Ui.dp(this, 8), Ui.dp(this, 10), Ui.dp(this, 8));
+            rename.setContentDescription(getString(R.string.ul_model_rename));
+            rename.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    showRenameModel(id, item.optString("name"));
+                }
+            });
+            row.addView(rename);
+            if (!builtin) {
+                TextView remove = UltronUi.word(this, "\u2715", 16f, UltronUi.DIM, false);
+                remove.setGravity(Gravity.CENTER);
+                remove.setPadding(Ui.dp(this, 10), Ui.dp(this, 8), Ui.dp(this, 10), Ui.dp(this, 8));
+                remove.setContentDescription(getString(R.string.ul_model_remove));
+                remove.setOnClickListener(new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        AiConfig.removeModel(AiSettingsActivity.this, id);
+                        build();
+                    }
+                });
+                row.addView(remove);
+            }
             View radio = new View(this);
-            radio.setBackground(UltronUi.radio(this, i == selected));
-            row.addView(radio, new LinearLayout.LayoutParams(Ui.dp(this, 24), Ui.dp(this, 24)));
+            radio.setBackground(UltronUi.radio(this, id.equals(selected)));
+            LinearLayout.LayoutParams radioLp = new LinearLayout.LayoutParams(
+                    Ui.dp(this, 24), Ui.dp(this, 24));
+            radioLp.leftMargin = Ui.dp(this, 6);
+            row.addView(radio, radioLp);
             row.setOnClickListener(new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
-                    AiConfig.setLook(AiSettingsActivity.this, index);
+                    AiConfig.selectModel(AiSettingsActivity.this, id);
                     build();
                 }
             });
-            looks.addView(row);
+            list.addView(row);
         }
-        addCard(looks, 8);
+        addCard(list, 8);
 
-        TextView lookNote = note(getString(R.string.ul_look_note), 13f, UltronUi.DIM);
+        TextView add = UltronUi.button(this, getString(R.string.ul_model_add), false);
+        add.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                showAddModel();
+            }
+        });
+        addCard(add, 10);
+
+        TextView lookNote = note(getString(R.string.ul_models_note), 13f, UltronUi.DIM);
         lookNote.setPadding(Ui.dp(this, 4), Ui.dp(this, 6), Ui.dp(this, 4), 0);
         content.addView(lookNote);
 
@@ -667,15 +712,12 @@ public class AiSettingsActivity extends Activity {
             final int index = i;
             android.widget.FrameLayout holder = new android.widget.FrameLayout(this);
             holder.setBackground(UltronUi.circle(0, 0xFFFFFFFF, i == current, this));
+            holder.setContentDescription(getString(R.string.ul_colour));
             View dot = new View(this);
             dot.setBackground(UltronUi.circle(AiConfig.COLOR_VALUES[i], 0, false, this));
-            int dotSize = Ui.dp(this, 26);
-            android.widget.FrameLayout.LayoutParams dotLp = new android.widget.FrameLayout.LayoutParams(
-                    dotSize, dotSize, Gravity.CENTER);
-            holder.addView(dot, dotLp);
-            LinearLayout.LayoutParams holderLp = new LinearLayout.LayoutParams(
-                    Ui.dp(this, 38), Ui.dp(this, 38));
-            holderLp.leftMargin = Ui.dp(this, 4);
+            int inset = Ui.dp(this, 4);
+            holder.addView(dot, new android.widget.FrameLayout.LayoutParams(
+                    Ui.dp(this, 42) - inset * 2, Ui.dp(this, 42) - inset * 2, Gravity.CENTER));
             holder.setOnClickListener(new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
@@ -683,9 +725,191 @@ public class AiSettingsActivity extends Activity {
                     build();
                 }
             });
-            colourRow.addView(holder, holderLp);
+            LinearLayout.LayoutParams dotLp = new LinearLayout.LayoutParams(
+                    Ui.dp(this, 42), Ui.dp(this, 42));
+            dotLp.leftMargin = Ui.dp(this, 6);
+            colourRow.addView(holder, dotLp);
         }
-        addCard(colourRow, 0);
+        addCard(colourRow, 8);
+    }
+
+    /** Dialog to add a custom orb model: name, kind and a picture or link. */
+    private void showAddModel() {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        int pad = Ui.dp(this, 20);
+        box.setPadding(pad, Ui.dp(this, 8), pad, 0);
+
+        final EditText name = input(getString(R.string.ul_model_name_hint), "", false);
+        box.addView(name);
+
+        final String[] kinds = {AiConfig.KIND_3D, AiConfig.KIND_2D_LIVE, AiConfig.KIND_2D_STILL};
+        final String[] picked = {AiConfig.KIND_3D};
+        String[] labels = {getString(R.string.ul_model_kind_3d),
+                getString(R.string.ul_model_kind_2dlive),
+                getString(R.string.ul_model_kind_2dstill)};
+        LinearLayout segmented = UltronUi.segmented(this, labels, 0,
+                new UltronUi.Pick() {
+                    @Override
+                    public void picked(int index) {
+                        picked[0] = kinds[index];
+                    }
+                });
+        LinearLayout.LayoutParams segLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        segLp.topMargin = Ui.dp(this, 12);
+        box.addView(segmented, segLp);
+
+        final EditText source = input(getString(R.string.ul_model_source_hint), "", false);
+        LinearLayout.LayoutParams srcLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        srcLp.topMargin = Ui.dp(this, 12);
+        box.addView(source, srcLp);
+        addSource = source;
+
+        final TextView pictureNote = note(getString(R.string.ul_model_picture), 13f, UltronUi.DIM);
+        pictureNote.setPadding(Ui.dp(this, 4), Ui.dp(this, 8), Ui.dp(this, 4), 0);
+        box.addView(pictureNote);
+        addPictureNote = pictureNote;
+
+        TextView pick = UltronUi.button(this, getString(R.string.ul_model_picture), false);
+        pick.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                pickModelPicture();
+            }
+        });
+        LinearLayout.LayoutParams pickLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        pickLp.topMargin = Ui.dp(this, 8);
+        box.addView(pick, pickLp);
+
+        new android.app.AlertDialog.Builder(this)
+                .setTitle(R.string.ul_model_add_title)
+                .setView(box)
+                .setPositiveButton(R.string.ul_model_add, new android.content.DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(android.content.DialogInterface dialog, int which) {
+                        String link = source.getText().toString().trim();
+                        String id = AiConfig.addModel(AiSettingsActivity.this,
+                                name.getText().toString(), picked[0], link);
+                        if (id.length() == 0) {
+                            Toast.makeText(AiSettingsActivity.this,
+                                    R.string.ul_model_invalid, Toast.LENGTH_SHORT).show();
+                            return;
+                        }
+                        Toast.makeText(AiSettingsActivity.this,
+                                R.string.ul_model_saved, Toast.LENGTH_SHORT).show();
+                        build();
+                    }
+                })
+                .setNegativeButton(R.string.ul_cancel, null)
+                .show();
+    }
+
+    private void showRenameModel(final String id, String currentName) {
+        final EditText name = input(getString(R.string.ul_model_name_hint),
+                currentName == null ? "" : currentName, false);
+        int pad = Ui.dp(this, 20);
+        name.setPadding(pad, pad, pad, pad);
+        new android.app.AlertDialog.Builder(this)
+                .setTitle(R.string.ul_model_rename_title)
+                .setView(name)
+                .setPositiveButton(R.string.ul_model_save, new android.content.DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(android.content.DialogInterface dialog, int which) {
+                        AiConfig.renameModel(AiSettingsActivity.this, id,
+                                name.getText().toString());
+                        build();
+                    }
+                })
+                .setNegativeButton(R.string.ul_cancel, null)
+                .show();
+    }
+
+    private void pickModelPicture() {
+        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+        intent.setType("image/*");
+        try {
+            startActivityForResult(intent, REQ_MODEL_PICTURE);
+        } catch (Exception e) {
+            Toast.makeText(this, R.string.ul_model_pic_failed, Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == REQ_MODEL_PICTURE && resultCode == RESULT_OK && data != null
+                && data.getData() != null) {
+            String encoded = encodeModelPicture(data.getData());
+            if (encoded.length() > 0 && addSource != null) {
+                addSource.setText(encoded);
+                if (addPictureNote != null) {
+                    addPictureNote.setText(R.string.ul_model_picture_ready);
+                }
+            } else {
+                Toast.makeText(this, R.string.ul_model_pic_failed, Toast.LENGTH_SHORT).show();
+            }
+        }
+    }
+
+    /** Reads a picked picture, shrinks it to 256 px and returns a data URL for the orb page. */
+    private String encodeModelPicture(android.net.Uri uri) {
+        java.io.InputStream in = null;
+        try {
+            android.graphics.BitmapFactory.Options bounds =
+                    new android.graphics.BitmapFactory.Options();
+            bounds.inJustDecodeBounds = true;
+            in = getContentResolver().openInputStream(uri);
+            if (in == null) {
+                return "";
+            }
+            android.graphics.BitmapFactory.decodeStream(in, null, bounds);
+            in.close();
+            in = null;
+            int sample = 1;
+            while (bounds.outWidth / sample > 512 || bounds.outHeight / sample > 512) {
+                sample *= 2;
+            }
+            android.graphics.BitmapFactory.Options opts =
+                    new android.graphics.BitmapFactory.Options();
+            opts.inSampleSize = sample;
+            in = getContentResolver().openInputStream(uri);
+            if (in == null) {
+                return "";
+            }
+            android.graphics.Bitmap bitmap = android.graphics.BitmapFactory.decodeStream(in, null, opts);
+            if (bitmap == null) {
+                return "";
+            }
+            float scale = Math.min(1f, 256f / Math.max(bitmap.getWidth(), bitmap.getHeight()));
+            android.graphics.Bitmap small = scale < 1f
+                    ? android.graphics.Bitmap.createScaledBitmap(bitmap,
+                    Math.max(1, (int) (bitmap.getWidth() * scale)),
+                    Math.max(1, (int) (bitmap.getHeight() * scale)), true)
+                    : bitmap;
+            java.io.ByteArrayOutputStream bytes = new java.io.ByteArrayOutputStream();
+            small.compress(android.graphics.Bitmap.CompressFormat.JPEG, 84, bytes);
+            if (small != bitmap) {
+                small.recycle();
+            }
+            bitmap.recycle();
+            String base64 = android.util.Base64.encodeToString(bytes.toByteArray(),
+                    android.util.Base64.NO_WRAP);
+            return "data:image/jpeg;base64," + base64;
+        } catch (Exception e) {
+            return "";
+        } finally {
+            try {
+                if (in != null) {
+                    in.close();
+                }
+            } catch (Exception e) {
+                // Already closed.
+            }
+        }
     }
 
     // ---------------------------------------------------------------- Support

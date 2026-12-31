@@ -1,103 +1,476 @@
 <!doctype html>
 <html><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
-<style>html,body{margin:0;padding:0;background:transparent;overflow:hidden;height:100%}canvas{display:block}</style>
+<style>html,body{margin:0;padding:0;background:transparent;overflow:hidden;height:100%}
+canvas{display:block;position:absolute;top:0;left:0}
+#two{display:none}</style>
 </head><body>
 <script src="three.min.js"></script>
 <script>
-var renderer, scene, camera, group, look = 0, colour = 0xf0382a;
-var core, ring, lines, nodes = [];
-function hexToRgb(h){ return new THREE.Color(h); }
-function init(){
+var renderer, scene, camera, group, accent = 0xf0382a;
+var glowSprite, embers = [], irisMesh, ringMesh, customTex = null;
+var modeKind = 'builtin', modeScene = 'sharingan', modeSource = '';
+var two = null, twoCtx = null, twoRun = false;
+var clock = 0, lastFlash = -10;
+var loader = null;
+var particleGeo = null;
+
+function accentColor() { return new THREE.Color(accent); }
+function boolHex(h) { return '#' + ('000000' + (h >>> 0).toString(16)).slice(-6); }
+
+function init() {
   try {
-    renderer = new THREE.WebGLRenderer({alpha:true, antialias:true});
-  } catch (e) { return; }
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-  renderer.setSize(window.innerWidth, window.innerHeight);
-  renderer.setClearColor(0x000000, 0);
-  document.body.appendChild(renderer.domElement);
-  scene = new THREE.Scene();
-  camera = new THREE.PerspectiveCamera(45, window.innerWidth / Math.max(1, window.innerHeight), 0.1, 100);
-  camera.position.set(0, 0, 8.8);
-  group = new THREE.Group();
-  scene.add(group);
+    renderer = new THREE.WebGLRenderer({alpha: true, antialias: true});
+  } catch (e) { renderer = null; }
+  if (renderer) {
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setClearColor(0x000000, 0);
+    document.body.appendChild(renderer.domElement);
+    scene = new THREE.Scene();
+    camera = new THREE.PerspectiveCamera(42, window.innerWidth / Math.max(1, window.innerHeight), 0.1, 100);
+    camera.position.set(0, 0, 8.0);
+    group = new THREE.Group();
+    scene.add(group);
+    loader = new THREE.TextureLoader();
+  }
+  two = document.createElement('canvas');
+  two.id = 'two';
+  document.body.appendChild(two);
+  twoCtx = two.getContext('2d');
+  sizeTwo();
   build();
   animate();
 }
-function material(extra){
-  var m = new THREE.MeshBasicMaterial({color: colour, transparent:true, opacity:0.9});
-  if (extra) { for (var k in extra) m[k] = extra[k]; }
-  return m;
+
+function sizeTwo() {
+  if (!two) return;
+  var d = Math.min(window.devicePixelRatio || 1, 2);
+  two.width = Math.max(1, Math.floor(window.innerWidth * d));
+  two.height = Math.max(1, Math.floor(window.innerHeight * d));
+  two.style.width = window.innerWidth + 'px';
+  two.style.height = window.innerHeight + 'px';
 }
-function build(){
-  while (group.children.length) { group.remove(group.children[0]); }
-  nodes = [];
-  if (look === 1) {
-    // Web: wireframe icosahedron with orbit rings.
-    var geo = new THREE.IcosahedronGeometry(1.45, 1);
-    var wire = new THREE.WireframeGeometry(geo);
-    lines = new THREE.LineSegments(wire, new THREE.LineBasicMaterial({color: colour, transparent:true, opacity:0.75}));
-    group.add(lines);
-    for (var r = 0; r < 3; r++) {
-      var torus = new THREE.Mesh(new THREE.TorusGeometry(1.9 + r * 0.28, 0.012, 8, 96), material({opacity: 0.5 - r * 0.12}));
-      torus.rotation.x = Math.PI / 2 + r * 0.5;
-      torus.rotation.y = r * 0.7;
-      group.add(torus);
-    }
-  } else if (look === 2) {
-    // Humanoid: head, body and halo made of simple solids.
-    core = new THREE.Mesh(new THREE.SphereGeometry(0.42, 32, 32), material({opacity: 0.95}));
-    core.position.y = 0.85;
-    group.add(core);
-    var body = new THREE.Mesh(new THREE.CapsuleGeometry(0.52, 1.05, 8, 24), material({opacity: 0.35}));
-    body.position.y = -0.45;
-    group.add(body);
-    var shell = new THREE.Mesh(new THREE.CapsuleGeometry(0.54, 1.07, 8, 12), material({opacity: 0.85, wireframe: true}));
-    shell.position.y = -0.45;
-    group.add(shell);
-    var halo = new THREE.Mesh(new THREE.TorusGeometry(0.72, 0.02, 8, 64), material({opacity: 0.6}));
-    halo.position.y = 0.85;
-    halo.rotation.x = Math.PI / 2;
-    group.add(halo);
-  } else {
-    // Neural: glowing core with a particle cloud.
-    core = new THREE.Mesh(new THREE.SphereGeometry(0.30, 32, 32), material({opacity: 1.0}));
-    group.add(core);
-    var glow = new THREE.Mesh(new THREE.SphereGeometry(1.05, 32, 32),
-      new THREE.MeshBasicMaterial({color: colour, transparent:true, opacity:0.10}));
-    group.add(glow);
-    var geo = new THREE.BufferGeometry();
-    var count = 420, pos = new Float32Array(count * 3);
-    for (var i = 0; i < count; i++) {
-      var rad = 1.0 + Math.random() * 0.9, th = Math.random() * Math.PI * 2, ph = Math.acos(2 * Math.random() - 1);
-      pos[i * 3] = rad * Math.sin(ph) * Math.cos(th);
-      pos[i * 3 + 1] = rad * Math.sin(ph) * Math.sin(th) * 0.94;
-      pos[i * 3 + 2] = rad * Math.cos(ph) * 0.9;
-    }
-    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-    nodes = new THREE.Points(geo, new THREE.PointsMaterial({color: colour, size: 0.055, transparent: true, opacity: 0.85}));
-    group.add(nodes);
+
+function radialTexture(inner, outer, size) {
+  var c = document.createElement('canvas');
+  c.width = c.height = size || 256;
+  var g = c.getContext('2d');
+  var grad = g.createRadialGradient(c.width / 2, c.height / 2, 0, c.width / 2, c.height / 2, c.width / 2);
+  grad.addColorStop(0, inner);
+  grad.addColorStop(0.45, outer);
+  grad.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = grad;
+  g.fillRect(0, 0, c.width, c.height);
+  var tex = new THREE.CanvasTexture(c);
+  return tex;
+}
+
+/* Draws the Itachi Mangekyo Sharingan pattern on a canvas of the given size. */
+function drawMangekyo(g, cx, cy, r, accentHex, liner) {
+  // Red iris.
+  var grad = g.createRadialGradient(cx, cy, r * 0.05, cx, cy, r);
+  grad.addColorStop(0, '#ff6b5c');
+  grad.addColorStop(0.35, accentHex);
+  grad.addColorStop(0.8, '#8f0d09');
+  grad.addColorStop(1, '#2a0302');
+  g.fillStyle = grad;
+  g.beginPath();
+  g.arc(cx, cy, r, 0, Math.PI * 2);
+  g.fill();
+  // Dark iris fibres.
+  g.save();
+  g.strokeStyle = 'rgba(30,4,3,0.42)';
+  g.lineWidth = Math.max(1, r * 0.012);
+  for (var i = 0; i < 72; i++) {
+    var a = (i / 72) * Math.PI * 2;
+    g.beginPath();
+    g.moveTo(cx + Math.cos(a) * r * 0.34, cy + Math.sin(a) * r * 0.34);
+    g.lineTo(cx + Math.cos(a) * r * 0.96, cy + Math.sin(a) * r * 0.96);
+    g.stroke();
   }
-  ring = new THREE.Mesh(new THREE.TorusGeometry(2.55, 0.008, 6, 128), material({opacity: 0.45}));
-  ring.rotation.x = Math.PI / 2;
-  group.add(ring);
+  g.restore();
+  // Black limbal ring.
+  g.strokeStyle = '#080202';
+  g.lineWidth = r * 0.11;
+  g.beginPath();
+  g.arc(cx, cy, r * 0.94, 0, Math.PI * 2);
+  g.stroke();
+  // Three curved Mangekyo blades, like a pinwheel.
+  g.fillStyle = '#060101';
+  for (var b = 0; b < 3; b++) {
+    g.save();
+    g.translate(cx, cy);
+    g.rotate(b * Math.PI * 2 / 3);
+    g.beginPath();
+    g.moveTo(r * 0.08, -r * 0.05);
+    g.bezierCurveTo(r * 0.26, -r * 0.34, r * 0.62, -r * 0.45, r * 0.86, -r * 0.08);
+    g.bezierCurveTo(r * 0.62, -r * 0.15, r * 0.38, r * 0.02, r * 0.28, r * 0.22);
+    g.bezierCurveTo(r * 0.20, r * 0.10, r * 0.14, r * 0.02, r * 0.08, -r * 0.02);
+    g.closePath();
+    g.fill();
+    // Inner hook.
+    g.beginPath();
+    g.moveTo(r * 0.36, -r * 0.20);
+    g.bezierCurveTo(r * 0.50, -r * 0.30, r * 0.64, -r * 0.24, r * 0.72, -r * 0.10);
+    g.bezierCurveTo(r * 0.60, -r * 0.14, r * 0.48, -r * 0.08, r * 0.40, r * 0.02);
+    g.closePath();
+    g.fill();
+    g.restore();
+  }
+  // Centre ring and pupil.
+  g.strokeStyle = '#060101';
+  g.lineWidth = r * 0.085;
+  g.beginPath();
+  g.arc(cx, cy, r * 0.20, 0, Math.PI * 2);
+  g.stroke();
+  g.fillStyle = '#060101';
+  g.beginPath();
+  g.arc(cx, cy, r * 0.085, 0, Math.PI * 2);
+  g.fill();
+  // Lens highlight.
+  g.fillStyle = 'rgba(255,255,255,0.55)';
+  g.beginPath();
+  g.ellipse(cx - r * 0.34, cy - r * 0.38, r * 0.15, r * 0.09, -0.6, 0, Math.PI * 2);
+  g.fill();
+  if (liner) {
+    g.strokeStyle = '#0a0303';
+    g.lineWidth = r * 0.16;
+    g.beginPath();
+    g.arc(cx, cy, r, 0, Math.PI * 2);
+    g.stroke();
+  }
 }
-function animate(){
-  requestAnimationFrame(animate);
+
+function sharinganTexture() {
+  var c = document.createElement('canvas');
+  c.width = c.height = 1024;
+  var g = c.getContext('2d');
+  g.clearRect(0, 0, c.width, c.height);
+  drawMangekyo(g, 512, 512, 500, boolHex(accent), false);
+  var tex = new THREE.CanvasTexture(c);
+  tex.anisotropy = 4;
+  return tex;
+}
+
+function clearScene() {
+  if (!group) return;
+  while (group.children.length) {
+    var old = group.children[0];
+    group.remove(old);
+  }
+  embers = [];
+  glowSprite = null;
+  irisMesh = null;
+  ringMesh = null;
+  if (customTex) { try { customTex.dispose(); } catch (e) {} customTex = null; }
+}
+
+function addGlow(tex, size, opacity, colourHex) {
+  var mat = new THREE.SpriteMaterial({map: tex, color: colourHex, transparent: true,
+    opacity: opacity, blending: THREE.AdditiveBlending, depthWrite: false});
+  glowSprite = new THREE.Sprite(mat);
+  glowSprite.scale.set(size, size, 1);
+  glowSprite.position.z = -0.25;
+  group.add(glowSprite);
+}
+
+function addEmberField(count, innerR, outerR, colourHex, size) {
+  var pos = new Float32Array(count * 3);
+  for (var i = 0; i < count; i++) {
+    var rad = innerR + Math.random() * (outerR - innerR);
+    var th = Math.random() * Math.PI * 2;
+    var ph = Math.acos(2 * Math.random() - 1);
+    pos[i * 3] = rad * Math.sin(ph) * Math.cos(th);
+    pos[i * 3 + 1] = rad * Math.sin(ph) * Math.sin(th);
+    pos[i * 3 + 2] = rad * Math.cos(ph) * 0.55;
+  }
+  particleGeo = new THREE.BufferGeometry();
+  particleGeo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  var mat = new THREE.PointsMaterial({color: colourHex, size: size, transparent: true,
+    opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false});
+  var pts = new THREE.Points(particleGeo, mat);
+  group.add(pts);
+  embers = [pts];
+}
+
+function buildSharingan() {
+  var col = accent;
+  // Eye white.
+  var sclera = new THREE.Mesh(new THREE.SphereGeometry(1.95, 48, 48),
+    new THREE.MeshPhongMaterial({color: 0xf3e8e0, shininess: 60, specular: 0x886666}));
+  sclera.position.z = -1.05;
+  group.add(sclera);
+  // Red iris with the Mangekyo pattern, in front of the eye white.
+  var iris = new THREE.Mesh(new THREE.CircleGeometry(1.62, 96),
+    new THREE.MeshBasicMaterial({map: sharinganTexture(), transparent: true}));
+  iris.position.z = 1.30;
+  group.add(iris);
+  irisMesh = iris;
+  // Glowing red rim around the iris.
+  var rim = new THREE.Mesh(new THREE.TorusGeometry(1.63, 0.055, 12, 96),
+    new THREE.MeshBasicMaterial({color: col, transparent: true, opacity: 0.9}));
+  rim.position.z = 1.31;
+  group.add(rim);
+  // Outer energy ring.
+  ringMesh = new THREE.Mesh(new THREE.TorusGeometry(2.35, 0.018, 8, 128),
+    new THREE.MeshBasicMaterial({color: col, transparent: true, opacity: 0.55}));
+  ringMesh.position.z = 0.2;
+  group.add(ringMesh);
+  addGlow(radialTexture('rgba(255,90,60,0.95)', 'rgba(240,56,42,0.30)'), 5.8, 0.55, col);
+  addEmberField(420, 1.9, 3.4, col, 0.05);
+  scene.add(new THREE.AmbientLight(0x3a1512, 1.0));
+  var key = new THREE.PointLight(0xff6a50, 1.4, 30);
+  key.position.set(0, 0, 6);
+  scene.add(key);
+  var white = new THREE.PointLight(0xffffff, 0.6, 30);
+  white.position.set(-3, 3, 5);
+  scene.add(white);
+}
+
+function buildImageModel(kind) {
+  var col = accent;
+  var sphere = kind === '3d';
+  var mat;
+  if (kind === '2dstill' || kind === '2dlive') {
+    mat = new THREE.MeshBasicMaterial({color: 0xffffff, transparent: true, opacity: 0.96});
+  } else {
+    mat = new THREE.MeshPhongMaterial({color: 0x222222, shininess: 40, specular: 0x444444,
+      transparent: true, opacity: 0.96});
+  }
+  var geo = sphere ? new THREE.SphereGeometry(1.85, 48, 48)
+    : new THREE.PlaneGeometry(3.4, 3.4);
+  var mesh = new THREE.Mesh(geo, mat);
+  group.add(mesh);
+  irisMesh = mesh;
+  mesh.material.color.setHex(0xffffff);
+  if (modeSource && loader) {
+    loader.load(modeSource, function (tex) {
+      tex.encoding = THREE.sRGBEncoding;
+      customTex = tex;
+      mesh.material.map = tex;
+      mesh.material.needsUpdate = true;
+    }, undefined, function () {
+      // Could not load the picture; keep the colour shape.
+    });
+  }
+  if (sphere) {
+    var wire = new THREE.Mesh(new THREE.IcosahedronGeometry(2.15, 1),
+      new THREE.MeshBasicMaterial({color: col, wireframe: true, transparent: true, opacity: 0.22}));
+    group.add(wire);
+  } else {
+    var frame = new THREE.Mesh(new THREE.TorusGeometry(1.96, 0.02, 8, 96),
+      new THREE.MeshBasicMaterial({color: col, transparent: true, opacity: 0.6}));
+    group.add(frame);
+  }
+  ringMesh = new THREE.Mesh(new THREE.TorusGeometry(2.45, 0.018, 8, 128),
+    new THREE.MeshBasicMaterial({color: col, transparent: true, opacity: 0.45}));
+  ringMesh.position.z = -0.3;
+  group.add(ringMesh);
+  addGlow(radialTexture('rgba(255,255,255,0.45)', 'rgba(240,56,42,0.20)'), 5.4, 0.3, col);
+  if (kind !== '2dstill') {
+    addEmberField(260, 2.0, 3.3, col, 0.045);
+  }
+}
+
+function build() {
   if (!renderer) return;
-  var t = performance.now() * 0.001;
-  group.rotation.y = t * 0.35;
-  if (core) { var s = 1 + Math.sin(t * 2.2) * 0.05; core.scale.set(s, s, s); }
-  if (ring) { ring.rotation.z = t * 0.6; }
-  if (nodes) { nodes.rotation.y = -t * 0.25; nodes.rotation.x = Math.sin(t * 0.4) * 0.15; }
+  runTwo(false);
+  clearScene();
+  if (modeKind === 'builtin' && modeScene === 'anime2d') {
+    renderer.domElement.style.display = 'none';
+    runTwo(true);
+    return;
+  }
+  renderer.domElement.style.display = 'block';
+  camera.position.set(0, 0, 8.0);
+  if (modeKind === 'builtin') {
+    buildSharingan();
+  } else {
+    buildImageModel(modeKind);
+  }
+}
+
+/* ------------------------------------------------------------ 2D anime scene */
+
+var twoSparks = [];
+function runTwo(on) {
+  twoRun = on;
+  if (!two) return;
+  two.style.display = on ? 'block' : 'none';
+}
+
+function animeEyeFrame(t) {
+  if (!twoCtx) return;
+  var w = two.width, h = two.height;
+  var g = twoCtx;
+  g.clearRect(0, 0, w, h);
+  var cx = w / 2, cy = h * 0.47;
+  var r = Math.min(w, h) * 0.30;
+  var accentHex = boolHex(accent);
+  var pulse = 1 + Math.sin(t * 2.2) * 0.035;
+
+  // Glow behind the eye.
+  var halo = g.createRadialGradient(cx, cy, r * 0.4, cx, cy, r * 2.05);
+  halo.addColorStop(0, 'rgba(240,56,42,0.34)');
+  halo.addColorStop(0.6, 'rgba(200,28,22,0.12)');
+  halo.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = halo;
+  g.fillRect(0, 0, w, h);
+
+  // Anime eye white (almond shape) with a thick black outline.
+  g.save();
+  g.translate(cx, cy);
+  g.scale(pulse, pulse);
+  g.beginPath();
+  g.moveTo(-r * 1.62, r * 0.06);
+  g.bezierCurveTo(-r * 0.95, -r * 0.98, r * 0.95, -r * 0.98, r * 1.62, r * 0.06);
+  g.bezierCurveTo(r * 0.95, r * 0.88, -r * 0.95, r * 0.88, -r * 1.62, r * 0.06);
+  g.closePath();
+  g.fillStyle = '#f6efea';
+  g.fill();
+  g.save();
+  g.clip();
+  // Soft red shadow inside the eye.
+  var shade = g.createRadialGradient(0, 0, r * 0.2, 0, 0, r * 1.5);
+  shade.addColorStop(0, 'rgba(240,56,42,0.28)');
+  shade.addColorStop(0.65, 'rgba(240,56,42,0.05)');
+  shade.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = shade;
+  g.fillRect(-r * 1.8, -r * 1.2, r * 3.6, r * 2.4);
+  // Iris with Mangekyo pattern, slowly spinning.
+  g.save();
+  g.translate(-r * 0.08, r * 0.02);
+  g.rotate(t * 0.55);
+  g.shadowColor = 'rgba(240,56,42,0.9)';
+  g.shadowBlur = r * 0.22;
+  drawMangekyo(g, 0, 0, r * 0.86, accentHex, true);
+  g.restore();
+  // Chakra flare position.
+  g.restore();
+  // Thick anime outline.
+  g.lineWidth = r * 0.14;
+  g.strokeStyle = '#080303';
+  g.lineJoin = 'round';
+  g.beginPath();
+  g.moveTo(-r * 1.62, r * 0.06);
+  g.bezierCurveTo(-r * 0.95, -r * 0.98, r * 0.95, -r * 0.98, r * 1.62, r * 0.06);
+  g.bezierCurveTo(r * 0.95, r * 0.88, -r * 0.95, r * 0.88, -r * 1.62, r * 0.06);
+  g.closePath();
+  g.stroke();
+  // Eyelid line above.
+  g.lineWidth = r * 0.11;
+  g.beginPath();
+  g.moveTo(-r * 1.52, -r * 0.26);
+  g.bezierCurveTo(-r * 0.85, -r * 1.18, r * 0.85, -r * 1.18, r * 1.52, -r * 0.26);
+  g.stroke();
+  // White highlights.
+  g.fillStyle = 'rgba(255,255,255,0.9)';
+  g.beginPath();
+  g.ellipse(-r * 0.62, -r * 0.34, r * 0.16, r * 0.10, -0.5, 0, Math.PI * 2);
+  g.fill();
+  g.beginPath();
+  g.arc(r * 0.55, r * 0.3, r * 0.055, 0, Math.PI * 2);
+  g.fill();
+  g.restore();
+
+  // Floating red chakra sparks.
+  if (twoSparks.length === 0) {
+    for (var i = 0; i < 46; i++) {
+      twoSparks.push({a: Math.random() * Math.PI * 2, d: 0.9 + Math.random() * 0.7,
+        s: 0.4 + Math.random() * 1.2, ph: Math.random() * 6.28});
+    }
+  }
+  for (var j = 0; j < twoSparks.length; j++) {
+    var p = twoSparks[j];
+    var ang = p.a + t * 0.35 * p.s;
+    var dist = r * p.d + Math.sin(t * 1.7 + p.ph) * r * 0.12;
+    var x = cx + Math.cos(ang) * dist * 1.45;
+    var y = cy + Math.sin(ang) * dist * 0.9;
+    var rr = r * (0.018 + 0.014 * Math.sin(t * 3 + p.ph));
+    g.fillStyle = 'rgba(255,120,80,' + (0.35 + 0.35 * Math.sin(t * 2 + p.ph)) + ')';
+    g.beginPath();
+    g.arc(x, y, Math.max(1, Math.abs(rr)), 0, Math.PI * 2);
+    g.fill();
+  }
+}
+
+/* ------------------------------------------------------------ animation */
+
+function animate() {
+  requestAnimationFrame(animate);
+  clock += 0.016;
+  var t = clock;
+  if (twoRun) {
+    animeEyeFrame(t);
+    return;
+  }
+  if (!renderer || !group) return;
+  group.rotation.y = Math.sin(t * 0.6) * 0.22;
+  group.rotation.x = Math.sin(t * 0.45) * 0.10;
+  if (irisMesh) {
+    if (modeKind === 'builtin') {
+      irisMesh.rotation.z = t * 0.45 + Math.sin(t * 0.8) * 0.08;
+    } else if (modeKind === '3d') {
+      irisMesh.rotation.y = t * 0.45;
+      irisMesh.rotation.x = Math.sin(t * 0.3) * 0.15;
+    } else if (modeKind === '2dlive') {
+      var s = 1 + Math.sin(t * 2.1) * 0.04;
+      irisMesh.scale.set(s, s, s);
+    }
+  }
+  if (ringMesh) {
+    ringMesh.rotation.z = t * 0.5;
+  }
+  for (var i = 0; i < embers.length; i++) {
+    embers[i].rotation.z = t * 0.18;
+    embers[i].rotation.y = Math.sin(t * 0.3) * 0.2;
+  }
+  if (glowSprite) {
+    var beat = 1 + Math.sin(t * 2.4) * 0.08;
+    glowSprite.material.opacity = (0.45 + Math.sin(t * 2.4) * 0.12);
+    // Rare Amaterasu flare every 9 seconds for the Sharingan.
+    if (modeKind === 'builtin') {
+      var phase = t - lastFlash;
+      if (phase > 9) {
+        lastFlash = t;
+        phase = 0;
+      }
+      if (phase < 0.6) {
+        var k = Math.sin(phase / 0.6 * Math.PI);
+        glowSprite.material.opacity += k * 0.35;
+        beat += k * 0.08;
+      }
+    }
+    glowSprite.scale.set(5.8 * beat, 5.8 * beat, 1);
+  }
+  if (modeKind === '2dstill' && irisMesh) {
+    // Small idle bob for the still model.
+    irisMesh.position.y = Math.sin(t * 1.2) * 0.05;
+  }
   renderer.render(scene, camera);
 }
-window.emSetLook = function(l, c) { look = l; colour = c; if (renderer) build(); };
-window.addEventListener('resize', function(){
-  if (!renderer) return;
-  camera.aspect = window.innerWidth / Math.max(1, window.innerHeight);
-  camera.updateProjectionMatrix();
-  renderer.setSize(window.innerWidth, window.innerHeight);
+
+window.emSetModel = function (kind, sceneName, colour, source) {
+  modeKind = kind || 'builtin';
+  modeScene = sceneName || 'sharingan';
+  if (typeof colour === 'number') {
+    accent = colour;
+  } else if (typeof colour === 'string' && colour.charAt(0) === '#') {
+    accent = parseInt(colour.slice(1), 16);
+  }
+  modeSource = source || '';
+  lastFlash = clock;
+  if (renderer) { build(); }
+};
+
+window.addEventListener('resize', function () {
+  if (renderer) {
+    camera.aspect = window.innerWidth / Math.max(1, window.innerHeight);
+    camera.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth, window.innerHeight);
+  }
+  sizeTwo();
 });
 init();
 </script></body></html>

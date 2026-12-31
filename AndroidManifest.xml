@@ -215,6 +215,14 @@
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|uiMode" />
 
         <activity
+            android:name="com.everythingmoe.app.AiCamActivity"
+            android:exported="false"
+            android:label="Camera"
+            android:screenOrientation="portrait"
+            android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|uiMode" />
+
+        <activity
             android:name="com.everythingmoe.app.GemmaActivity"
             android:exported="false"
             android:label="Gemma on this phone"
