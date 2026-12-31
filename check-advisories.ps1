@@ -48,6 +48,8 @@ $coordinates = @{
     "commons-codec-1.19.0.jar" = "commons-codec:commons-codec@1.19.0"
     "xz-1.13.jar" = "org.tukaani:xz@1.13"
     "pdfbox-android-2.0.27.0.aar" = "com.tom-roush:pdfbox-android@2.0.27.0"
+    # Published as core-3.5.3.jar on Maven Central; fetch-libs.ps1 keeps it as zxing-core-3.5.3.jar.
+    "zxing-core-3.5.3.jar" = "com.google.zxing:core@3.5.3"
     "bundletool-all-1.18.1.jar" = "com.android.tools.build:bundletool@1.18.1"
 }
 # The native FFmpeg AAR is pinned in fetch-native.ps1, not fetch-libs.ps1.
