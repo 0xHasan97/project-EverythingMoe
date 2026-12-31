@@ -165,6 +165,7 @@ public class CallActivity extends Activity implements CallSession.Listener {
     private Dialog framePop;
     private ImageView frameView;
     private LinearLayout selBar;
+    private android.widget.PopupWindow reactPopup;
     private android.widget.HorizontalScrollView selScroll;
     private int selEntry = -1;
     private String callReply = "";
@@ -263,11 +264,17 @@ public class CallActivity extends Activity implements CallSession.Listener {
         if (netWatch == null) {
             netWatch = CallNet.watch(this, new CallNet.Listener() {
                 @Override
-                public void onOnline(boolean online) {
-                    netOnline = online;
-                    if (alive() && chatSubView != null) {
-                        refreshChat();
-                    }
+                public void onOnline(final boolean online) {
+                    // Network callbacks arrive on a background thread; touch views on the UI thread.
+                    runOnUiThread(new Runnable() {
+                        @Override
+                        public void run() {
+                            netOnline = online;
+                            if (alive() && chatSubView != null) {
+                                refreshChat();
+                            }
+                        }
+                    });
                 }
             });
         }
@@ -1804,12 +1811,20 @@ public class CallActivity extends Activity implements CallSession.Listener {
 
         selScroll = new android.widget.HorizontalScrollView(this);
         selScroll.setHorizontalScrollBarEnabled(false);
+        selScroll.setClipToPadding(false);
         selBar = row();
+        selBar.setBackground(Ui.rounded(this, 0xFF231D1C, Ui.STROKE, 28f));
+        selBar.setElevation(dp(8));
+        selBar.setPadding(dp(4), dp(2), dp(4), dp(2));
         selBar.setVisibility(View.GONE);
         selScroll.addView(selBar, new android.widget.FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         selScroll.setVisibility(View.GONE);
-        page.addView(selScroll, matchWrap());
+        LinearLayout.LayoutParams selLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        selLp.gravity = Gravity.CENTER_HORIZONTAL;
+        selLp.topMargin = dp(4);
+        page.addView(selScroll, selLp);
 
         chatScroll = new ScrollView(this);
         chatScroll.setFillViewport(true);
@@ -2011,7 +2026,7 @@ public class CallActivity extends Activity implements CallSession.Listener {
         }
         final CallSession.Entry entry = shownEntries.get(selEntry);
         final int index = selEntry;
-        addPill(selBar, "Reply", Ui.SURFACE_ALT, Ui.STROKE, Ui.TEXT, new Runnable() {
+        selBar.addView(selAction(R.drawable.ic_reply, "Reply", Ui.TEXT, new Runnable() {
             @Override
             public void run() {
                 String quote = entry.text.length() > 0 ? entry.text : entry.name;
@@ -2027,9 +2042,9 @@ public class CallActivity extends Activity implements CallSession.Listener {
                     chatInput.requestFocus();
                 }
             }
-        });
+        }));
         if (entry.text.length() > 0) {
-            addPill(selBar, "Copy", Ui.SURFACE_ALT, Ui.STROKE, Ui.TEXT, new Runnable() {
+            selBar.addView(selAction(R.drawable.ic_copy, "Copy", Ui.TEXT, new Runnable() {
                 @Override
                 public void run() {
                     try {
@@ -2046,59 +2061,151 @@ public class CallActivity extends Activity implements CallSession.Listener {
                     selEntry = -1;
                     refreshChat();
                 }
-            });
+            }));
         }
-        addPill(selBar, "React", Ui.SURFACE_ALT, Ui.STROKE, Ui.TEXT, new Runnable() {
+        selBar.addView(selAction(R.drawable.ic_react, "React", Ui.TEXT, new Runnable() {
             @Override
             public void run() {
-                final String[] emojis = {"\uD83D\uDC4D", "\u2764\uFE0F", "\uD83D\uDE02",
-                        "\uD83D\uDE2E", "\uD83D\uDE22", "\uD83D\uDD25"};
-                Pop sheet = Pop.of(CallActivity.this).heading("React");
-                for (final String emoji : emojis) {
-                    sheet.action(emoji, Ui.TEXT, new Runnable() {
-                        @Override
-                        public void run() {
-                            session.reactEntry(shownId, index, emoji);
-                            selEntry = -1;
-                            refreshChat();
-                        }
-                    });
-                }
-                sheet.action("Remove reaction", Ui.TEXT_DIM, new Runnable() {
-                    @Override
-                    public void run() {
-                        session.reactEntry(shownId, index, "");
-                        selEntry = -1;
-                        refreshChat();
-                    }
-                }).action("Cancel", Ui.TEXT_DIM, null).show();
+                showReactPicker(entry, index);
             }
-        });
+        }));
         if (entry.path.length() > 0 && new File(entry.path).exists()) {
-            addPill(selBar, "Save", Ui.SURFACE_ALT, Ui.STROKE, Ui.TEXT, new Runnable() {
+            selBar.addView(selAction(R.drawable.ic_save, "Save", Ui.TEXT, new Runnable() {
                 @Override
                 public void run() {
                     saveFile(new File(entry.path), entry.name);
                     selEntry = -1;
                     refreshChat();
                 }
-            });
+            }));
         }
-        addPill(selBar, "Delete", Ui.SURFACE_ALT, Ui.STROKE, Ui.RED, new Runnable() {
+        selBar.addView(selAction(R.drawable.ic_delete, "Delete", Ui.RED, new Runnable() {
             @Override
             public void run() {
                 session.deleteEntry(shownId, index);
                 selEntry = -1;
                 refreshChat();
             }
-        });
-        addPill(selBar, "\u2715", Ui.SURFACE_ALT, Ui.STROKE, Ui.TEXT_DIM, new Runnable() {
+        }));
+        selBar.addView(selAction(R.drawable.ic_close, "Close", Ui.TEXT_DIM, new Runnable() {
             @Override
             public void run() {
                 selEntry = -1;
                 refreshChat();
             }
+        }));
+    }
+
+    /** Icon over a small label, like the WhatsApp and Telegram message menu. */
+    private View selAction(int iconRes, String label, int tint, final Runnable click) {
+        LinearLayout item = column();
+        item.setGravity(Gravity.CENTER_HORIZONTAL);
+        item.setPadding(dp(4), dp(8), dp(4), dp(6));
+        item.setClickable(true);
+        item.setLayoutParams(new LinearLayout.LayoutParams(dp(62),
+                ViewGroup.LayoutParams.WRAP_CONTENT));
+        ImageView icon = new ImageView(this);
+        icon.setImageResource(iconRes);
+        icon.setColorFilter(tint);
+        item.addView(icon, new LinearLayout.LayoutParams(dp(22), dp(22)));
+        TextView caption = text(label, 10.5f, tint, false);
+        caption.setSingleLine(true);
+        caption.setGravity(Gravity.CENTER);
+        caption.setPadding(0, dp(3), 0, 0);
+        item.addView(caption, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        item.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                click.run();
+            }
         });
+        return item;
+    }
+
+    /** A small floating emoji window over the chat, like a quick reaction strip. */
+    private void showReactPicker(final CallSession.Entry entry, final int index) {
+        if (reactPopup != null) {
+            try {
+                reactPopup.dismiss();
+            } catch (Exception e) {
+                // Already closed.
+            }
+        }
+        LinearLayout box = row();
+        box.setGravity(Gravity.CENTER_VERTICAL);
+        box.setBackground(Ui.rounded(this, 0xFF231D1C, Ui.STROKE, 30f));
+        box.setPadding(dp(8), dp(6), dp(8), dp(6));
+        final String[] emojis = {"\uD83D\uDC4D", "\u2764\uFE0F", "\uD83D\uDE02",
+                "\uD83D\uDE2E", "\uD83D\uDE22", "\uD83D\uDD25"};
+        for (final String emoji : emojis) {
+            TextView button = text(emoji, 26f, Ui.TEXT, false);
+            button.setGravity(Gravity.CENTER);
+            button.setPadding(dp(10), dp(8), dp(10), dp(8));
+            button.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    session.reactEntry(shownId, index, emoji);
+                    selEntry = -1;
+                    closeReactPicker();
+                    refreshChat();
+                }
+            });
+            box.addView(button);
+        }
+        if (entry.react != null && entry.react.length() > 0) {
+            TextView remove = text("\u2715", 18f, Ui.TEXT_DIM, false);
+            remove.setGravity(Gravity.CENTER);
+            remove.setPadding(dp(12), dp(8), dp(12), dp(8));
+            remove.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    session.reactEntry(shownId, index, "");
+                    selEntry = -1;
+                    closeReactPicker();
+                    refreshChat();
+                }
+            });
+            box.addView(remove);
+        }
+        final android.widget.PopupWindow popup = new android.widget.PopupWindow(box,
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, true);
+        popup.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(0x00000000));
+        popup.setOutsideTouchable(true);
+        popup.setFocusable(true);
+        callPopupElevation(popup);
+        popup.setOnDismissListener(new android.widget.PopupWindow.OnDismissListener() {
+            @Override
+            public void onDismiss() {
+                if (reactPopup == popup) {
+                    reactPopup = null;
+                }
+            }
+        });
+        reactPopup = popup;
+        View anchor = selBar != null ? selBar : content;
+        try {
+            popup.showAtLocation(anchor, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL, 0, dp(92));
+        } catch (Exception e) {
+            reactPopup = null;
+        }
+    }
+
+    private void callPopupElevation(android.widget.PopupWindow popup) {
+        if (Build.VERSION.SDK_INT >= 21) {
+            popup.setElevation(dp(12));
+        }
+    }
+
+    private void closeReactPicker() {
+        if (reactPopup != null) {
+            try {
+                reactPopup.dismiss();
+            } catch (Exception e) {
+                // Already closed.
+            }
+            reactPopup = null;
+        }
     }
 
     private void addBubble(LinearLayout list, final CallSession.Entry entry, final int index) {
@@ -2132,7 +2239,9 @@ public class CallActivity extends Activity implements CallSession.Listener {
 
         if (entry.kind == CallSession.TEXT) {
             TextView message = text(entry.text, 15f, ink, false);
-            message.setTextIsSelectable(true);
+            // Long-press must select the message (like WhatsApp/Telegram), not the text.
+            message.setTextIsSelectable(false);
+            message.setLongClickable(false);
             message.setMaxWidth(maxBubble - dp(20));
             bubble.addView(message);
         } else if (entry.kind == CallSession.PHOTO) {
@@ -2472,6 +2581,8 @@ public class CallActivity extends Activity implements CallSession.Listener {
             ImageView icon = new ImageView(this);
             icon.setImageResource(icons[i]);
             icon.setScaleType(ImageView.ScaleType.FIT_CENTER);
+            icon.setColorFilter(Ui.TEXT);
+            icon.setPadding(dp(12), dp(12), dp(12), dp(12));
             icon.setBackground(Ui.rounded(this, Ui.SURFACE_ALT, Ui.STROKE, 18f));
             item.addView(icon, new LinearLayout.LayoutParams(dp(52), dp(52)));
             TextView label = text(labels[i], 11.5f, Ui.TEXT, false);

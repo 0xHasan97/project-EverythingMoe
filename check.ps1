@@ -881,6 +881,14 @@ $bnVoice = [xml](Get-Content (Join-Path $root 'res/values-bn/strings.xml') -Raw)
 $bnNamesVoice = @($bnVoice.resources.string | ForEach-Object { $_.name })
 Assert-True ((@($needVoiceV | Where-Object { $namesVoice -notcontains $_ })).Count -eq 0 -and (@($needVoiceV | Where-Object { $bnNamesVoice -notcontains $_ })).Count -eq 0) "voice strings exist in English and Bangla"
 
+# Call chat message menu: Telegram/WhatsApp style bar and mini emoji window
+$callMenuV = Get-Content (Join-Path $app 'CallActivity.java') -Raw
+Assert-True ($callMenuV -match 'selAction\(R\.drawable\.ic_reply' -and $callMenuV -match 'selAction\(R\.drawable\.ic_copy' -and $callMenuV -match 'selAction\(R\.drawable\.ic_react' -and $callMenuV -match 'selAction\(R\.drawable\.ic_save' -and $callMenuV -match 'selAction\(R\.drawable\.ic_delete' -and $callMenuV -match 'showReactPicker' -and $callMenuV -match 'new android\.widget\.PopupWindow\(box' -and $callMenuV -match 'message\.setTextIsSelectable\(false\)' -and $callMenuV -match 'runOnUiThread\(new Runnable\(\)' -and $callMenuV -notmatch 'Pop\.of\(CallActivity\.this\)\.heading\("React"\)') "the call message menu uses icon buttons and a floating emoji popup, and long-press selects the message"
+foreach ($modernIconV in @('ic_save', 'call_photo', 'call_gallery', 'call_video', 'call_file', 'call_screen')) {
+    $iconPathV = Join-Path $root "res/drawable/$modernIconV.xml"
+    Assert-True ((Test-Path $iconPathV) -and ((Get-Content $iconPathV -Raw) -match '#FFFFFFFF') -and ((Get-Content $iconPathV -Raw) -notmatch '#FFFF4D6D|#FFC77DFF|#FFFF7F7F|#FF29C5F6|#FF2ED8A7')) "attach icon $modernIconV is a modern white vector"
+}
+
 if ($failed -gt 0) {
     Write-Host "$failed check(s) failed" -ForegroundColor Red
     exit 1
