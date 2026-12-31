@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="com.everythingmoe.app"
-        android:versionCode="213"
-        android:versionName="1.212">
+        android:versionCode="214"
+        android:versionName="1.213">
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />
@@ -453,6 +453,11 @@
             android:name="com.everythingmoe.app.CallFloatService"
             android:exported="false"
             android:foregroundServiceType="connectedDevice" />
+
+        <service
+            android:name="com.everythingmoe.app.ScreenShotService"
+            android:exported="false"
+            android:foregroundServiceType="mediaProjection" />
 
         <service
             android:name="com.everythingmoe.app.FloatingAiService"

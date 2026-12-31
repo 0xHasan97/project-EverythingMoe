@@ -129,9 +129,16 @@ third-party dependency, no Gradle and no change to the storage layer (section 0)
   preview + ZXing core, pinned in fetch-libs) scans the PC QR and links `PcLink`; the
   Gemma page (`GemmaActivity`) downloads or picks a GGUF model with progress and space
   checks and connects a local runtime server (Termux `llama-server` attempt + probe).
-- **v1.213: local media server and web dashboard.** Extend the Wi-Fi share server with
+- **v1.213 (done): three.js orb, AI input, LFM3 Omni and offline call upgrades.**
+  `Orb3DView` + `assets/orb3d.html`/`three.min.js` draw the orb; the AI bar has attach
+  (photo, camera, screen share via `ScreenShotService`), send, floating toggle and the
+  assistant name; messages select for reply/copy/react/delete; `Gemma.java` lists LFM3
+  Omni Q6_K/Q8_0 plus the mmproj image input; Your PC is removed from the menus; offline
+  calls add auto-connect on Find phones, `CallNet` online/offline state, video
+  thumbnails, autoplay, message actions and remote stop of screen share.
+- **v1.214: local media server and web dashboard.** Extend the Wi-Fi share server with
   folder streaming (HTTP Range), a dashboard page with a token link and browser playback.
-- **v1.214: camera monitor and routines.** Motion-triggered photo capture saved in
+- **v1.215: camera monitor and routines.** Motion-triggered photo capture saved in
   Download/EverythingMoe, plus scheduled briefs (battery, storage, alarms) on the dashboard.
 - **Later:** on-device AI pack from a user-installed model file (no model inside the APK),
   step-by-step shortcuts, more agent actions, chat history sync in Backup & sync.

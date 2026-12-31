@@ -211,13 +211,26 @@ final class AiConfig {
         return lookName(context) + ", " + colourName(context);
     }
 
+    static String assistantName(Context context) {
+        String value = prefs(context).getString("assistantName", "Ultron");
+        return value == null || value.trim().length() == 0 ? "Ultron" : value.trim();
+    }
+
+    static void setAssistantName(Context context, String value) {
+        String clean = value == null ? "" : value.trim();
+        if (clean.length() > 30) {
+            clean = clean.substring(0, 30);
+        }
+        prefs(context).edit().putString("assistantName", clean).apply();
+    }
+
     static String systemPrompt(Context context) {
         String call = callName(context);
         String style = detailed(context)
                 ? "Give clear, complete answers when the question needs them. "
                 : "Keep answers short and plain: two sentences or fewer unless the user asks for more. ";
         String base = "You are the assistant inside the EverythingMoe Android app. "
-                + "Your name is Ultron. You call the user \"" + call + "\". " + style;
+                + "Your name is " + assistantName(context) + ". You call the user \"" + call + "\". " + style;
         String maker = userName(context);
         if (maker.length() > 0) {
             base += "If someone asks who made you or whose phone this is, say " + maker + ". ";

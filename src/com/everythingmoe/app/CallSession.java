@@ -94,6 +94,7 @@ final class CallSession {
         String text = "";
         String path = "";
         String name = "";
+        String react = "";
     }
 
     static final class Pending {
@@ -1382,6 +1383,10 @@ final class CallSession {
                             entry.path = split[0];
                             entry.name = split.length > 1 ? split[1] : new File(entry.path).getName();
                         }
+                        entry.react = reactions(id).get(entry.time);
+                        if (entry.react == null) {
+                            entry.react = "";
+                        }
                         result.add(entry);
                     } catch (Exception e) {
                         // One damaged history line is skipped.
@@ -1393,6 +1398,129 @@ final class CallSession {
             }
         }
         return result;
+    }
+
+    /** Reactions of one chat: message time to emoji. */
+    private java.util.Map<Long, String> reactions(String id) {
+        java.util.Map<Long, String> map = new java.util.HashMap<Long, String>();
+        String raw = prefs.getString("rx_" + id, "");
+        if (raw == null || raw.length() == 0) {
+            return map;
+        }
+        for (String part : raw.split("\n")) {
+            int dot = part.indexOf(':');
+            if (dot <= 0 || dot + 1 >= part.length()) {
+                continue;
+            }
+            try {
+                map.put(Long.parseLong(part.substring(0, dot)), part.substring(dot + 1));
+            } catch (NumberFormatException e) {
+                // One damaged reaction is skipped.
+            }
+        }
+        return map;
+    }
+
+    /** Sets or clears an emoji reaction on one message of a chat. */
+    void reactEntry(String rawId, int index, String emoji) {
+        String id = CallUtil.safeId(rawId);
+        if (id.length() == 0) {
+            return;
+        }
+        List<Entry> list = entries(id);
+        if (index < 0 || index >= list.size()) {
+            return;
+        }
+        long time = list.get(index).time;
+        java.util.Map<Long, String> map = reactions(id);
+        if (emoji == null || emoji.length() == 0) {
+            map.remove(time);
+        } else {
+            map.put(time, emoji);
+        }
+        StringBuilder out = new StringBuilder();
+        for (java.util.Map.Entry<Long, String> item : map.entrySet()) {
+            if (out.length() > 0) {
+                out.append('\n');
+            }
+            out.append(item.getKey()).append(':').append(item.getValue());
+        }
+        prefs.edit().putString("rx_" + id, out.toString()).apply();
+        main.post(new Runnable() {
+            @Override
+            public void run() {
+                listener.onChatChanged();
+            }
+        });
+    }
+
+    /** Deletes one message (not an event line) from the chat file of rawId. */
+    void deleteEntry(String rawId, int index) {
+        String id = CallUtil.safeId(rawId);
+        if (id.length() == 0) {
+            return;
+        }
+        long removedAt = -1L;
+        synchronized (logLock) {
+            File file = new File(dir, "chat_" + id);
+            if (!file.exists()) {
+                return;
+            }
+            List<String> keep = new ArrayList<String>();
+            int at = 0;
+            try {
+                java.io.BufferedReader reader = new java.io.BufferedReader(new FileReader(file));
+                String line;
+                while ((line = reader.readLine()) != null) {
+                    if (at == index) {
+                        try {
+                            String[] parts = unseal(line).split("\t", 4);
+                            if (parts.length == 4) {
+                                removedAt = Long.parseLong(parts[0]);
+                            }
+                        } catch (Exception e) {
+                            removedAt = -1L;
+                        }
+                    }
+                    if (at != index) {
+                        keep.add(line);
+                    }
+                    at++;
+                }
+                reader.close();
+                FileWriter writer = new FileWriter(file, false);
+                try {
+                    for (String kept : keep) {
+                        writer.write(kept);
+                        writer.write("\n");
+                    }
+                } finally {
+                    writer.close();
+                }
+            } catch (Exception e) {
+                status("Could not change chat history.");
+                return;
+            }
+        }
+        if (removedAt > 0) {
+            java.util.Map<Long, String> map = reactions(id);
+            if (map.remove(removedAt) != null) {
+                StringBuilder out = new StringBuilder();
+                for (java.util.Map.Entry<Long, String> item : map.entrySet()) {
+                    if (out.length() > 0) {
+                        out.append('\n');
+                    }
+                    out.append(item.getKey()).append(':').append(item.getValue());
+                }
+                prefs.edit().putString("rx_" + id, out.toString()).apply();
+            }
+        }
+        main.post(new Runnable() {
+            @Override
+            public void run() {
+                listener.onChatChanged();
+            }
+        });
     }
 
     /** Id of the chat file that changed last, for the chat head when no chat is open. */

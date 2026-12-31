@@ -17,15 +17,21 @@ final class Gemma {
         }
     }
 
-    /** Gemma GGUF files on Hugging Face. No model is inside the APK. */
+    /** LFM3 Omni 2B GGUF files on Hugging Face. No model is inside the APK. */
     static final Choice[] MODELS = {
-            new Choice("Gemma 3 1B (Q4, about 0.8 GB)",
-                    "https://huggingface.co/bartowski/google_gemma-3-1b-it-GGUF/resolve/main/google_gemma-3-1b-it-Q4_K_M.gguf",
-                    806058496L),
-            new Choice("Gemma 2 2B (Q4, about 1.7 GB)",
-                    "https://huggingface.co/bartowski/gemma-2-2b-it-GGUF/resolve/main/gemma-2-2b-it-Q4_K_M.gguf",
-                    1708582752L)
+            new Choice("LFM3 Omni 2B Q6_K (about 1.4 GB)",
+                    "https://huggingface.co/abliter8-ai/lfm3-2b-omni-abliter8-gguf/resolve/main/LFM3-Omni-2B-Abliter8-Q6_K.gguf",
+                    1427640256L),
+            new Choice("LFM3 Omni 2B Q8_0 (about 1.8 GB)",
+                    "https://huggingface.co/abliter8-ai/lfm3-2b-omni-abliter8-gguf/resolve/main/LFM3-Omni-2B-Abliter8-Q8_0.gguf",
+                    1846240224L)
     };
+
+    /** Image input component that is loaded with the model when you send pictures. */
+    static final String MMPROJ_NAME = "mmproj-LFM3-Omni-2B-Abliter8-BF16.gguf";
+    static final String MMPROJ_URL =
+            "https://huggingface.co/abliter8-ai/lfm3-2b-omni-abliter8-gguf/resolve/main/" + MMPROJ_NAME;
+    static final long MMPROJ_BYTES = 949840640L;
 
     /** Free space kept after the model for the app and the runtime. */
     static final long BUFFER = 250L * 1024 * 1024;
@@ -112,6 +118,15 @@ final class Gemma {
 
     /** Command for Termux llama.cpp on this phone. */
     static String serverCommand(String modelPath, int port) {
-        return "llama-server -m \"" + modelPath + "\" --host 127.0.0.1 --port " + port;
+        return serverCommand(modelPath, "", port);
+    }
+
+    /** Command with the image input file (mmproj) when it is on the phone. */
+    static String serverCommand(String modelPath, String mmprojPath, int port) {
+        String command = "llama-server -m \"" + modelPath + "\" ";
+        if (mmprojPath != null && mmprojPath.length() > 0) {
+            command += "--mmproj \"" + mmprojPath + "\" ";
+        }
+        return command + "--host 127.0.0.1 --port " + port;
     }
 }

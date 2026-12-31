@@ -15,10 +15,24 @@ final class AiChat {
     static final class Msg {
         final String role;
         final String content;
+        /** Local JPEG file for a picture or screen capture, or an empty string. */
+        final String image;
+        /** Emoji reaction, or an empty string. */
+        String react;
 
         Msg(String role, String content) {
+            this(role, content, "");
+        }
+
+        Msg(String role, String content, String image) {
             this.role = role;
             this.content = content == null ? "" : content;
+            this.image = image == null ? "" : image;
+            this.react = "";
+        }
+
+        boolean hasImage() {
+            return image.length() > 0;
         }
     }
 
@@ -38,12 +52,24 @@ final class AiChat {
      * anything else goes to the configured AI providers and the final answer is saved.
      */
     static void send(final Context context, final String rawText, final Listener listener) {
+        send(context, rawText, "", listener);
+    }
+
+    /**
+     * Runs one user message on a worker thread. A phone command is answered locally;
+     * anything else goes to the configured AI providers and the final answer is saved.
+     * A picture or screen capture (imagePath) travels with the message.
+     */
+    static void send(final Context context, final String rawText, final String imagePath,
+                     final Listener listener) {
         final String text = rawText == null ? "" : rawText.trim();
-        if (text.length() == 0) {
+        final String image = imagePath == null ? "" : imagePath.trim();
+        if (text.length() == 0 && image.length() == 0) {
             return;
         }
         final Context app = context.getApplicationContext();
-        AiChats.append(app, "user", text);
+        String shown = text.length() > 0 ? text : app.getString(R.string.ul_photo_message);
+        AiChats.append(app, "user", shown, image);
         Bg.io(new Runnable() {
             @Override
             public void run() {
@@ -51,9 +77,9 @@ final class AiChat {
                 List<Msg> list = AiChats.currentMessages(app);
                 Commands.Command command = Commands.parse(text);
                 String answer;
-                if (command.kind == Commands.Kind.HELP) {
+                if (image.length() == 0 && command.kind == Commands.Kind.HELP) {
                     answer = Commands.help();
-                } else if (command.kind != Commands.Kind.UNKNOWN) {
+                } else if (image.length() == 0 && command.kind != Commands.Kind.UNKNOWN) {
                     answer = AiActions.run(app, command);
                     AiChats.logActivity(app, text + " \u2192 " + answer);
                 } else if (!AiConfig.configured(app)) {
@@ -61,7 +87,7 @@ final class AiChat {
                 } else {
                     try {
                         String ai = AiClient.complete(app, AiConfig.systemPrompt(app), list);
-                        String action = Commands.aiCommand(ai);
+                        String action = image.length() == 0 ? Commands.aiCommand(ai) : null;
                         if (action != null) {
                             answer = AiActions.run(app, Commands.parse(action));
                             AiChats.logActivity(app, action + " \u2192 " + answer);
@@ -75,7 +101,7 @@ final class AiChat {
                                         ? e.getClass().getSimpleName() : message);
                     }
                 }
-                AiChats.append(app, "assistant", answer);
+                AiChats.append(app, "assistant", answer, "");
                 reply = answer;
                 if (listener != null) {
                     listener.onReply(reply);

@@ -119,6 +119,12 @@ public class GemmaActivity extends Activity {
         return local;
     }
 
+    /** Image input file next to the model, or an empty string when it is not there. */
+    private String mmprojPath() {
+        File file = new File(modelDir(), Gemma.MMPROJ_NAME);
+        return file.exists() ? file.getAbsolutePath() : "";
+    }
+
     private long freeBytes(File dir) {
         try {
             StatFs stat = new StatFs(dir.getAbsolutePath());
@@ -181,8 +187,12 @@ public class GemmaActivity extends Activity {
             TextView name = UltronUi.word(this, AiKeys.gemmaName(this), 16f, UltronUi.TEXT, false);
             name.setPadding(0, Ui.dp(this, 8), 0, 0);
             modelCard.addView(name);
+            boolean vision = mmprojPath().length() > 0;
             TextView detail = note(AiKeys.gemmaPath(this) + "\n"
-                    + Gemma.size(new File(AiKeys.gemmaPath(this)).length()), 12.5f, UltronUi.DIM);
+                    + Gemma.size(new File(AiKeys.gemmaPath(this)).length())
+                    + (vision ? "\nImage input (mmproj): " + Gemma.size(new File(mmprojPath()).length())
+                            : "\nImage input (mmproj): not downloaded. Download the model here to get it."),
+                    12.5f, UltronUi.DIM);
             detail.setPadding(0, Ui.dp(this, 4), 0, Ui.dp(this, 12));
             modelCard.addView(detail);
             if (!busy) {
@@ -373,18 +383,19 @@ public class GemmaActivity extends Activity {
     private void confirmDownload(final Gemma.Choice choice) {
         final File dir = modelDir();
         long free = freeBytes(dir);
-        if (!Gemma.fits(free, choice.bytes)) {
+        long need = choice.bytes + Gemma.MMPROJ_BYTES;
+        if (!Gemma.fits(free, need)) {
             Pop.of(this)
                     .heading(getString(R.string.gm_no_space_title))
                     .body(getString(R.string.gm_no_space_body,
-                            Gemma.size(choice.bytes + Gemma.BUFFER), Gemma.size(free)))
+                            Gemma.size(need + Gemma.BUFFER), Gemma.size(free)))
                     .action(getString(R.string.gm_close), UltronUi.DIM, null)
                     .show();
             return;
         }
         Pop.of(this)
                 .heading(choice.name)
-                .body(getString(R.string.gm_download_body, Gemma.size(choice.bytes),
+                .body(getString(R.string.gm_download_body, Gemma.size(need),
                         Gemma.size(free)))
                 .action(getString(R.string.gm_download), UltronUi.RED, new Runnable() {
                     @Override
@@ -402,7 +413,7 @@ public class GemmaActivity extends Activity {
         busy = true;
         cancel = false;
         doneBytes = 0;
-        totalBytes = choice.bytes;
+        totalBytes = choice.bytes + Gemma.MMPROJ_BYTES;
         busyLabel = getString(R.string.gm_downloading, choice.name);
         rebuild();
         Bg.io(new Runnable() {
@@ -410,7 +421,14 @@ public class GemmaActivity extends Activity {
             public void run() {
                 String error = null;
                 try {
-                    download(choice.url, dir, fileName, choice.bytes);
+                    download(choice.url, dir, fileName, choice.bytes, 0L);
+                    if (!cancel) {
+                        File mmproj = new File(dir, Gemma.MMPROJ_NAME);
+                        if (!mmproj.exists() || mmproj.length() != Gemma.MMPROJ_BYTES) {
+                            download(Gemma.MMPROJ_URL, dir, Gemma.MMPROJ_NAME,
+                                    Gemma.MMPROJ_BYTES, choice.bytes);
+                        }
+                    }
                 } catch (Exception e) {
                     error = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
                 }
@@ -434,7 +452,10 @@ public class GemmaActivity extends Activity {
         });
     }
 
-    private void download(String url, File dir, String fileName, long expected) throws Exception {
+    private void download(String url, File dir, String fileName, long expected, long baseBytes)
+            throws Exception {
+        final long grandTotal = totalBytes;
+        final long baseDone = baseBytes;
         File part = new File(dir, fileName + ".part");
         File target = new File(dir, fileName);
         HttpURLConnection connection = null;
@@ -454,7 +475,6 @@ public class GemmaActivity extends Activity {
             if (total <= 0) {
                 total = expected;
             }
-            totalBytes = total;
             in = connection.getInputStream();
             out = new FileOutputStream(part);
             byte[] buffer = new byte[65536];
@@ -467,7 +487,7 @@ public class GemmaActivity extends Activity {
                 }
                 out.write(buffer, 0, got);
                 done += got;
-                doneBytes = done;
+                doneBytes = baseDone + done;
                 if (done - last >= PROGRESS_STEP) {
                     last = done;
                     main.post(new Runnable() {
@@ -484,6 +504,7 @@ public class GemmaActivity extends Activity {
             if (total > 0 && done != total) {
                 throw new Exception("incomplete file");
             }
+            totalBytes = grandTotal;
             if (target.exists()) {
                 target.delete();
             }
@@ -494,7 +515,9 @@ public class GemmaActivity extends Activity {
                 target.delete();
                 throw new Exception(getString(R.string.gm_not_gguf));
             }
-            AiKeys.setGemmaModel(this, target.getAbsolutePath(), fileName, target.length());
+            if (!Gemma.MMPROJ_NAME.equals(fileName)) {
+                AiKeys.setGemmaModel(this, target.getAbsolutePath(), fileName, target.length());
+            }
         } finally {
             if (out != null) {
                 try {
@@ -709,15 +732,16 @@ public class GemmaActivity extends Activity {
                     @Override
                     public void run() {
                         AiKeys.clearGemmaModel(GemmaActivity.this);
-                        if (path.length() > 0) {
-                            final File file = new File(path);
-                            Bg.io(new Runnable() {
-                                @Override
-                                public void run() {
-                                    file.delete();
+                        final File mmproj = new File(modelDir(), Gemma.MMPROJ_NAME);
+                        Bg.io(new Runnable() {
+                            @Override
+                            public void run() {
+                                if (path.length() > 0) {
+                                    new File(path).delete();
                                 }
-                            });
-                        }
+                                mmproj.delete();
+                            }
+                        });
                         rebuild();
                     }
                 })
@@ -802,7 +826,7 @@ public class GemmaActivity extends Activity {
         if (endpoint.length() == 0) {
             endpoint = Gemma.DEFAULT_ENDPOINT;
         }
-        return Gemma.serverCommand(AiKeys.gemmaPath(this), Gemma.portOf(endpoint));
+        return Gemma.serverCommand(AiKeys.gemmaPath(this), mmprojPath(), Gemma.portOf(endpoint));
     }
 
     private boolean launchTermux(String command) {
@@ -836,7 +860,7 @@ public class GemmaActivity extends Activity {
         AiKeys.setGemmaEndpoint(this, endpoint);
         AiKeys.setGemmaModelName(this, modelField.getText().toString());
         final String use = AiKeys.gemmaEndpoint(this);
-        final String command = Gemma.serverCommand(AiKeys.gemmaPath(this), Gemma.portOf(use));
+        final String command = Gemma.serverCommand(AiKeys.gemmaPath(this), mmprojPath(), Gemma.portOf(use));
         busy = true;
         cancel = false;
         doneBytes = 0;

@@ -164,6 +164,14 @@ public class CallActivity extends Activity implements CallSession.Listener {
 
     private Dialog framePop;
     private ImageView frameView;
+    private LinearLayout selBar;
+    private android.widget.HorizontalScrollView selScroll;
+    private int selEntry = -1;
+    private String callReply = "";
+    private Object netWatch;
+    private boolean netOnline;
+    private boolean autoFind;
+    private long lastAutoPlay;
     private MediaProjection projection;
     private VirtualDisplay vd;
     private ImageReader frameReader;
@@ -252,6 +260,17 @@ public class CallActivity extends Activity implements CallSession.Listener {
         aliveFlag = true;
         active = this;
         resumed = true;
+        if (netWatch == null) {
+            netWatch = CallNet.watch(this, new CallNet.Listener() {
+                @Override
+                public void onOnline(boolean online) {
+                    netOnline = online;
+                    if (alive() && chatSubView != null) {
+                        refreshChat();
+                    }
+                }
+            });
+        }
         cancelBackgroundStop();
         if (paintedTheme != Themes.stamp(this)) {
             recreate();
@@ -297,6 +316,8 @@ public class CallActivity extends Activity implements CallSession.Listener {
     @Override
     protected void onPause() {
         resumed = false;
+        CallNet.stop(this, netWatch);
+        netWatch = null;
         super.onPause();
         if (session != null && session.running()) {
             startKeepService();
@@ -608,6 +629,13 @@ public class CallActivity extends Activity implements CallSession.Listener {
 
     @Override
     public void onFrame(byte[] jpeg) {
+        if (jpeg == null || jpeg.length == 0) {
+            dismissFrame();
+            if (casting) {
+                stopCast(false);
+            }
+            return;
+        }
         showFrame(jpeg);
     }
 
@@ -690,6 +718,7 @@ public class CallActivity extends Activity implements CallSession.Listener {
         }
         manualDisconnect = false;
         autoAttempting = false;
+        autoFind = true;
         if (Build.VERSION.SDK_INT < 33) {
             LocationManager location = (LocationManager) getSystemService(LOCATION_SERVICE);
             if (location != null && !location.isLocationEnabled()) {
@@ -697,7 +726,7 @@ public class CallActivity extends Activity implements CallSession.Listener {
                 return;
             }
         }
-        p2p.discoverPeers(channel, result("Searching... keep both phones on this screen."));
+        p2p.discoverPeers(channel, result("Searching... it connects by itself when the other phone is found."));
     }
 
     private void connectDevice(final String address) {
@@ -799,6 +828,23 @@ public class CallActivity extends Activity implements CallSession.Listener {
                             connectDevice(saved);
                             break;
                         }
+                    }
+                }
+                if (autoFind && !manualDisconnect && !session.running()) {
+                    WifiP2pDevice pick = null;
+                    for (WifiP2pDevice device : nearby) {
+                        if (device.status == WifiP2pDevice.AVAILABLE
+                                || device.status == WifiP2pDevice.INVITED) {
+                            pick = device;
+                            break;
+                        }
+                    }
+                    if (pick != null) {
+                        autoFind = false;
+                        chosenName = pick.deviceName;
+                        connectDevice(pick.deviceAddress);
+                        autoAttempting = true;
+                        say("Found " + pick.deviceName + ". Connecting by itself; the code is accepted on both phones.");
                     }
                 }
                 if (shownId.length() == 0 && !profileOpen) {
@@ -1756,6 +1802,15 @@ public class CallActivity extends Activity implements CallSession.Listener {
             page.addView(banner, bannerParams);
         }
 
+        selScroll = new android.widget.HorizontalScrollView(this);
+        selScroll.setHorizontalScrollBarEnabled(false);
+        selBar = row();
+        selBar.setVisibility(View.GONE);
+        selScroll.addView(selBar, new android.widget.FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        selScroll.setVisibility(View.GONE);
+        page.addView(selScroll, matchWrap());
+
         chatScroll = new ScrollView(this);
         chatScroll.setFillViewport(true);
         chatList = column();
@@ -1828,7 +1883,10 @@ public class CallActivity extends Activity implements CallSession.Listener {
                     startVoice();
                 } else if (session.ready()) {
                     chatInput.setText("");
-                    session.sendText(value);
+                    String send = callReply.length() > 0
+                            ? "Replying to: \"" + callReply + "\"\n" + value : value;
+                    callReply = "";
+                    session.sendText(send);
                 } else {
                     say("Not connected yet. Text sends when both phones are linked.");
                 }
@@ -1869,15 +1927,20 @@ public class CallActivity extends Activity implements CallSession.Listener {
             chatNameView.setText(name + (live && session.creator() ? " \u2726" : ""));
         }
         if (chatSubView != null) {
-            chatSubView.setText(session.ready() ? "Encrypted \u00B7 Offline"
-                    : (session.running() ? "Securing the link..." : "Not connected \u00B7 works offline"));
+            chatSubView.setText((session.ready() ? "Encrypted \u00B7 Offline link"
+                    : (session.running() ? "Securing the link..." : "Not connected \u00B7 works offline"))
+                    + (netOnline ? " \u00B7 Internet online" : " \u00B7 Internet offline"));
         }
         chatList.removeAllViews();
         List<CallSession.Entry> entries = session.entries(id);
         shownEntries.clear();
         shownEntries.addAll(entries);
-        for (CallSession.Entry entry : entries) {
-            addBubble(chatList, entry);
+        if (selEntry >= entries.size()) {
+            selEntry = -1;
+        }
+        buildSelBar();
+        for (int i = 0; i < entries.size(); i++) {
+            addBubble(chatList, entries.get(i), i);
         }
         List<CallSession.Pending> pending = session.pending();
         if (!pending.isEmpty()) {
@@ -1904,9 +1967,141 @@ public class CallActivity extends Activity implements CallSession.Listener {
             boolean hasText = chatInput != null && chatInput.getText().toString().trim().length() > 0;
             chatAction.setImageResource(hasText ? R.drawable.ic_snd : R.drawable.ic_mic);
         }
+        autoPlayLatest(entries);
     }
 
-    private void addBubble(LinearLayout list, final CallSession.Entry entry) {
+    private boolean callAutoplay() {
+        return getSharedPreferences("call_ui", MODE_PRIVATE).getBoolean("autoplay", false);
+    }
+
+    private void autoPlayLatest(List<CallSession.Entry> entries) {
+        if (!callAutoplay() || entries.isEmpty()) {
+            return;
+        }
+        CallSession.Entry last = entries.get(entries.size() - 1);
+        if (last.out || last.kind != CallSession.FILE || !MediaFile.isVideo(last.name)
+                || last.time <= lastAutoPlay || System.currentTimeMillis() - last.time > 120000L) {
+            return;
+        }
+        File file = new File(last.path);
+        if (!file.exists()) {
+            return;
+        }
+        lastAutoPlay = last.time;
+        openFile(file, last.name);
+    }
+
+    private void selectEntry(int index) {
+        selEntry = selEntry == index ? -1 : index;
+        refreshChat();
+    }
+
+    private void buildSelBar() {
+        if (selBar == null) {
+            return;
+        }
+        selBar.removeAllViews();
+        boolean show = selEntry >= 0 && selEntry < shownEntries.size();
+        if (selScroll != null) {
+            selScroll.setVisibility(show ? View.VISIBLE : View.GONE);
+        }
+        selBar.setVisibility(show ? View.VISIBLE : View.GONE);
+        if (!show) {
+            return;
+        }
+        final CallSession.Entry entry = shownEntries.get(selEntry);
+        final int index = selEntry;
+        addPill(selBar, "Reply", Ui.SURFACE_ALT, Ui.STROKE, Ui.TEXT, new Runnable() {
+            @Override
+            public void run() {
+                String quote = entry.text.length() > 0 ? entry.text : entry.name;
+                quote = quote.replace('\n', ' ').trim();
+                if (quote.length() > 80) {
+                    quote = quote.substring(0, 80) + "\u2026";
+                }
+                callReply = quote;
+                selEntry = -1;
+                refreshChat();
+                say("Reply ready. Type the answer and send.");
+                if (chatInput != null) {
+                    chatInput.requestFocus();
+                }
+            }
+        });
+        if (entry.text.length() > 0) {
+            addPill(selBar, "Copy", Ui.SURFACE_ALT, Ui.STROKE, Ui.TEXT, new Runnable() {
+                @Override
+                public void run() {
+                    try {
+                        android.content.ClipboardManager clipboard =
+                                (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+                        if (clipboard != null) {
+                            clipboard.setPrimaryClip(
+                                    android.content.ClipData.newPlainText("message", entry.text));
+                            say("Copied.");
+                        }
+                    } catch (Exception e) {
+                        say("Could not copy.");
+                    }
+                    selEntry = -1;
+                    refreshChat();
+                }
+            });
+        }
+        addPill(selBar, "React", Ui.SURFACE_ALT, Ui.STROKE, Ui.TEXT, new Runnable() {
+            @Override
+            public void run() {
+                final String[] emojis = {"\uD83D\uDC4D", "\u2764\uFE0F", "\uD83D\uDE02",
+                        "\uD83D\uDE2E", "\uD83D\uDE22", "\uD83D\uDD25"};
+                Pop sheet = Pop.of(CallActivity.this).heading("React");
+                for (final String emoji : emojis) {
+                    sheet.action(emoji, Ui.TEXT, new Runnable() {
+                        @Override
+                        public void run() {
+                            session.reactEntry(shownId, index, emoji);
+                            selEntry = -1;
+                            refreshChat();
+                        }
+                    });
+                }
+                sheet.action("Remove reaction", Ui.TEXT_DIM, new Runnable() {
+                    @Override
+                    public void run() {
+                        session.reactEntry(shownId, index, "");
+                        selEntry = -1;
+                        refreshChat();
+                    }
+                }).action("Cancel", Ui.TEXT_DIM, null).show();
+            }
+        });
+        if (entry.path.length() > 0 && new File(entry.path).exists()) {
+            addPill(selBar, "Save", Ui.SURFACE_ALT, Ui.STROKE, Ui.TEXT, new Runnable() {
+                @Override
+                public void run() {
+                    saveFile(new File(entry.path), entry.name);
+                    selEntry = -1;
+                    refreshChat();
+                }
+            });
+        }
+        addPill(selBar, "Delete", Ui.SURFACE_ALT, Ui.STROKE, Ui.RED, new Runnable() {
+            @Override
+            public void run() {
+                session.deleteEntry(shownId, index);
+                selEntry = -1;
+                refreshChat();
+            }
+        });
+        addPill(selBar, "\u2715", Ui.SURFACE_ALT, Ui.STROKE, Ui.TEXT_DIM, new Runnable() {
+            @Override
+            public void run() {
+                selEntry = -1;
+                refreshChat();
+            }
+        });
+    }
+
+    private void addBubble(LinearLayout list, final CallSession.Entry entry, final int index) {
         if (entry.kind == CallSession.EVENT) {
             TextView event = text(entry.text, 11.5f, Ui.TEXT_DIM, false);
             event.setGravity(Gravity.CENTER);
@@ -1927,6 +2122,13 @@ public class CallActivity extends Activity implements CallSession.Listener {
         LinearLayout bubble = column();
         bubble.setBackground(Ui.rounded(this, fill, stroke, 16f));
         bubble.setPadding(dp(10), dp(8), dp(10), dp(6));
+        bubble.setOnLongClickListener(new View.OnLongClickListener() {
+            @Override
+            public boolean onLongClick(View v) {
+                selectEntry(index);
+                return true;
+            }
+        });
 
         if (entry.kind == CallSession.TEXT) {
             TextView message = text(entry.text, 15f, ink, false);
@@ -1956,7 +2158,13 @@ public class CallActivity extends Activity implements CallSession.Listener {
                     showPhoto(entry);
                 }
             });
-            picture.setOnLongClickListener(saveAction(entry));
+            picture.setOnLongClickListener(new View.OnLongClickListener() {
+                @Override
+                public boolean onLongClick(View v) {
+                    selectEntry(index);
+                    return true;
+                }
+            });
             bubble.addView(picture, new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         } else if (entry.kind == CallSession.VOICE) {
@@ -1976,11 +2184,59 @@ public class CallActivity extends Activity implements CallSession.Listener {
             label.setOnClickListener(listen);
             voiceRow.addView(play);
             voiceRow.addView(label);
-            voiceRow.setOnLongClickListener(saveAction(entry));
+            voiceRow.setOnLongClickListener(new View.OnLongClickListener() {
+                @Override
+                public boolean onLongClick(View v) {
+                    selectEntry(index);
+                    return true;
+                }
+            });
             bubble.addView(voiceRow);
         } else {
             final File file = new File(entry.path);
             final boolean video = MediaFile.isVideo(entry.name);
+            if (video && file.exists()) {
+                FrameLayout holder = new FrameLayout(this);
+                ImageView picture = new ImageView(this);
+                picture.setAdjustViewBounds(true);
+                picture.setScaleType(ImageView.ScaleType.FIT_CENTER);
+                picture.setMaxWidth(maxBubble - dp(20));
+                picture.setMaxHeight(dp(260));
+                picture.setMinimumWidth(dp(160));
+                picture.setMinimumHeight(dp(110));
+                picture.setBackground(Ui.rounded(this, Ui.SURFACE, Ui.STROKE, 10f));
+                loadVideoThumb(picture, file, 480);
+                holder.addView(picture, new FrameLayout.LayoutParams(
+                        ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+                TextView play = text("\u25B6", 20f, Ui.ON_ACCENT, true);
+                play.setGravity(Gravity.CENTER);
+                play.setBackground(Ui.circle(0xAA000000, 24f));
+                play.setPadding(dp(12), dp(8), dp(12), dp(8));
+                holder.addView(play, new FrameLayout.LayoutParams(
+                        ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+                        Gravity.CENTER));
+                holder.setOnClickListener(new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        openFile(file, entry.name);
+                    }
+                });
+                holder.setOnLongClickListener(new View.OnLongClickListener() {
+                    @Override
+                    public boolean onLongClick(View v) {
+                        selectEntry(index);
+                        return true;
+                    }
+                });
+                bubble.addView(holder, new LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+                TextView clipName = text(entry.name, 11.5f, dim, false);
+                clipName.setMaxLines(1);
+                clipName.setEllipsize(TextUtils.TruncateAt.END);
+                clipName.setPadding(dp(2), dp(4), dp(2), 0);
+                bubble.addView(clipName);
+            }
+            if (!video || !file.exists()) {
             LinearLayout fileRow = row();
             fileRow.setGravity(Gravity.CENTER_VERTICAL);
             TextView icon = text(video ? "\u25B6" : "\uD83D\uDCCE", 16f, ink, false);
@@ -2005,8 +2261,20 @@ public class CallActivity extends Activity implements CallSession.Listener {
                     }
                 }
             });
-            fileRow.setOnLongClickListener(saveAction(entry));
+            fileRow.setOnLongClickListener(new View.OnLongClickListener() {
+                @Override
+                public boolean onLongClick(View v) {
+                    selectEntry(index);
+                    return true;
+                }
+            });
             bubble.addView(fileRow);
+            }
+        }
+        if (entry.react != null && entry.react.length() > 0) {
+            TextView reaction = text(entry.react, 13f, ink, false);
+            reaction.setPadding(dp(2), dp(2), dp(2), 0);
+            bubble.addView(reaction);
         }
         TextView time = text(CallSession.dayLabel(entry.time), 10f, dim, false);
         time.setGravity(Gravity.END);
@@ -2096,6 +2364,16 @@ public class CallActivity extends Activity implements CallSession.Listener {
         } else {
             sheet.body("Saved chat on this phone.\nID: " + id);
         }
+        sheet.action(callAutoplay() ? "Autoplay videos: On" : "Autoplay videos: Off",
+                Ui.TEXT, new Runnable() {
+                    @Override
+                    public void run() {
+                        getSharedPreferences("call_ui", MODE_PRIVATE).edit()
+                                .putBoolean("autoplay", !callAutoplay()).apply();
+                        say(callAutoplay() ? "Autoplay is on. New videos open by themselves."
+                                : "Autoplay is off.");
+                    }
+                });
         sheet.action(blocked ? "Unblock " + name : "Block " + name,
                         blocked ? Ui.ACCENT : Ui.RED, new Runnable() {
                             @Override
@@ -2576,6 +2854,38 @@ public class CallActivity extends Activity implements CallSession.Listener {
                     });
                 } catch (Exception e) {
                     // The picture stays as a placeholder.
+                }
+            }
+        });
+    }
+
+    private void loadVideoThumb(final ImageView view, final File file, final int maxSide) {
+        Bg.image(new Runnable() {
+            @Override
+            public void run() {
+                android.media.MediaMetadataRetriever retriever =
+                        new android.media.MediaMetadataRetriever();
+                try {
+                    retriever.setDataSource(file.getAbsolutePath());
+                    final Bitmap bitmap = retriever.getFrameAtTime(0);
+                    if (bitmap != null) {
+                        main.post(new Runnable() {
+                            @Override
+                            public void run() {
+                                if (view.getParent() != null) {
+                                    view.setImageBitmap(bitmap);
+                                }
+                            }
+                        });
+                    }
+                } catch (Exception e) {
+                    // The video stays as a placeholder.
+                } finally {
+                    try {
+                        retriever.release();
+                    } catch (Exception e) {
+                        // Already released.
+                    }
                 }
             }
         });
@@ -3241,7 +3551,34 @@ public class CallActivity extends Activity implements CallSession.Listener {
                                     dismissFrame();
                                 }
                             });
-                            framePop.setContentView(frameView);
+                            FrameLayout frameWrap = new FrameLayout(CallActivity.this);
+                            frameWrap.addView(frameView, new FrameLayout.LayoutParams(
+                                    ViewGroup.LayoutParams.MATCH_PARENT,
+                                    ViewGroup.LayoutParams.MATCH_PARENT));
+                            TextView stopWatch = text("\u25A0 Stop watching", 13f, Ui.ON_ACCENT, true);
+                            stopWatch.setGravity(Gravity.CENTER);
+                            stopWatch.setBackground(Ui.rounded(CallActivity.this,
+                                    0xFFD93F45, 0xFFFF8E92, 24f));
+                            stopWatch.setPadding(dp(18), dp(12), dp(18), dp(12));
+                            stopWatch.setOnClickListener(new View.OnClickListener() {
+                                @Override
+                                public void onClick(View v) {
+                                    dismissFrame();
+                                    if (session.connected()) {
+                                        session.sendScreen(new byte[0]);
+                                    }
+                                    if (casting) {
+                                        stopCast(false);
+                                    }
+                                }
+                            });
+                            FrameLayout.LayoutParams stopLp = new FrameLayout.LayoutParams(
+                                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                                    Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
+                            stopLp.bottomMargin = dp(70);
+                            frameWrap.addView(stopWatch, stopLp);
+                            framePop.setContentView(frameWrap);
                             framePop.setCancelable(true);
                             framePop.setOnDismissListener(new DialogInterface.OnDismissListener() {
                                 @Override

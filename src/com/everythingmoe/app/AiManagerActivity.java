@@ -11,7 +11,7 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 
 /**
- * The AI manager, laid out like Ultron's Settings page: AI and keys, Your PC, Voice and
+ * The AI manager, laid out like Ultron's Settings page: AI and keys, Voice and
  * language, Conversation, Look and theme, Support Ultron, About and help.
  */
 public class AiManagerActivity extends Activity {
@@ -67,15 +67,6 @@ public class AiManagerActivity extends Activity {
             @Override
             public void onClick(View v) {
                 open(AiSettingsActivity.PAGE_KEYS);
-            }
-        });
-        UltronUi.divider(card1);
-        card1.addView(UltronUi.listRow(this, R.drawable.ic_pc, getString(R.string.ul_your_pc),
-                getString(AiKeys.pcLinked(this) ? R.string.ul_linked : R.string.ul_pc_not_linked), true));
-        card1.getChildAt(card1.getChildCount() - 1).setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                open(AiSettingsActivity.PAGE_PC);
             }
         });
         addCard(card1);

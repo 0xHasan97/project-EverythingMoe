@@ -50,9 +50,6 @@ final class AiClient {
 
     private static List<String> buildOrder(Context context) {
         List<String> list = new ArrayList<String>();
-        if (AiKeys.configured(context, AiKeys.PC)) {
-            list.add(AiKeys.PC);
-        }
         for (String id : AiKeys.PAID) {
             if (AiKeys.enabled(context, id) && AiKeys.configured(context, id)) {
                 list.add(id);
@@ -95,7 +92,7 @@ final class AiClient {
         int from = Math.max(0, history.size() - 20);
         for (int i = from; i < history.size(); i++) {
             AiChat.Msg msg = history.get(i);
-            chat.put(new JSONObject().put("role", msg.role).put("content", msg.content));
+            chat.put(messageJson(msg));
         }
 
         if (endpoint.contains("anthropic.com")) {
@@ -134,6 +131,54 @@ final class AiClient {
         return content;
     }
 
+    /**
+     * One chat message. A message with a picture uses the OpenAI vision form: the
+     * content is a list of a text part and an image_url data part (JPEG base64).
+     */
+    private static JSONObject messageJson(AiChat.Msg msg) throws Exception {
+        JSONObject item = new JSONObject().put("role", msg.role);
+        if (!msg.hasImage()) {
+            return item.put("content", msg.content);
+        }
+        java.io.File file = new java.io.File(msg.image);
+        byte[] bytes = file.isFile() && file.length() > 0 && file.length() < 8 * 1024 * 1024
+                ? readBytes(file) : null;
+        if (bytes == null) {
+            return item.put("content", msg.content);
+        }
+        String text = msg.content.length() > 0 ? msg.content : "Describe this image.";
+        JSONArray parts = new JSONArray();
+        parts.put(new JSONObject().put("type", "text").put("text", text));
+        parts.put(new JSONObject().put("type", "image_url").put("image_url",
+                new JSONObject().put("url", "data:image/jpeg;base64,"
+                        + android.util.Base64.encodeToString(bytes, android.util.Base64.NO_WRAP))));
+        return item.put("content", parts);
+    }
+
+    private static byte[] readBytes(java.io.File file) {
+        java.io.FileInputStream in = null;
+        try {
+            in = new java.io.FileInputStream(file);
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            byte[] buf = new byte[8192];
+            int got;
+            while ((got = in.read(buf)) >= 0) {
+                out.write(buf, 0, got);
+            }
+            return out.toByteArray();
+        } catch (Exception e) {
+            return null;
+        } finally {
+            if (in != null) {
+                try {
+                    in.close();
+                } catch (Exception e) {
+                    // Already closed.
+                }
+            }
+        }
+    }
+
     private static String callAnthropic(String endpoint, String key, String model, String system,
                                         JSONArray chat) throws Exception {
         String url = endpoint + "/messages";
@@ -143,9 +188,11 @@ final class AiClient {
             if (item == null) {
                 continue;
             }
+            Object content = item.opt("content");
             messages.put(new JSONObject()
                     .put("role", item.optString("role", "user"))
-                    .put("content", item.optString("content", "")));
+                    .put("content", content instanceof JSONArray
+                            ? item.optString("text", "(image attached)") : item.optString("content", "")));
         }
         JSONObject body = new JSONObject();
         body.put("model", model);

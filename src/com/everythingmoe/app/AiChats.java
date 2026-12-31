@@ -113,14 +113,42 @@ final class AiChats {
     }
 
     static void append(Context context, String role, String content) {
+        append(context, role, content, "");
+    }
+
+    static void append(Context context, String role, String content, String image) {
         synchronized (LOCK) {
             List<Chat> list = load(context);
             Chat chat = list.get(currentIndex(context));
-            chat.messages.add(new AiChat.Msg(role, content));
+            chat.messages.add(new AiChat.Msg(role, content, image));
             while (chat.messages.size() > MAX_MESSAGES) {
                 chat.messages.remove(0);
             }
             save(context, list);
+        }
+    }
+
+    /** Deletes one message of the current chat. */
+    static void removeCurrentMessage(Context context, int index) {
+        synchronized (LOCK) {
+            List<Chat> list = load(context);
+            Chat chat = list.get(currentIndex(context));
+            if (index >= 0 && index < chat.messages.size()) {
+                chat.messages.remove(index);
+                save(context, list);
+            }
+        }
+    }
+
+    /** Sets or clears an emoji reaction on one message of the current chat. */
+    static void reactCurrent(Context context, int index, String emoji) {
+        synchronized (LOCK) {
+            List<Chat> list = load(context);
+            Chat chat = list.get(currentIndex(context));
+            if (index >= 0 && index < chat.messages.size()) {
+                chat.messages.get(index).react = emoji == null ? "" : emoji;
+                save(context, list);
+            }
         }
     }
 
@@ -192,8 +220,11 @@ final class AiChats {
                         for (int m = 0; m < messages.length(); m++) {
                             JSONObject msg = messages.optJSONObject(m);
                             if (msg != null) {
-                                chat.messages.add(new AiChat.Msg(
-                                        msg.optString("role", "user"), msg.optString("content", "")));
+                                AiChat.Msg row = new AiChat.Msg(
+                                        msg.optString("role", "user"), msg.optString("content", ""),
+                                        msg.optString("image", ""));
+                                row.react = msg.optString("react", "");
+                                chat.messages.add(row);
                             }
                         }
                     }
@@ -218,7 +249,14 @@ final class AiChats {
                 Chat chat = list.get(i);
                 JSONArray messages = new JSONArray();
                 for (AiChat.Msg msg : chat.messages) {
-                    messages.put(new JSONObject().put("role", msg.role).put("content", msg.content));
+                    JSONObject item = new JSONObject().put("role", msg.role).put("content", msg.content);
+                    if (msg.hasImage()) {
+                        item.put("image", msg.image);
+                    }
+                    if (msg.react != null && msg.react.length() > 0) {
+                        item.put("react", msg.react);
+                    }
+                    messages.put(item);
                 }
                 array.put(new JSONObject().put("title", chat.title).put("messages", messages));
             }

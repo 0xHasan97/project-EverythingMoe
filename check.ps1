@@ -790,12 +790,12 @@ $aiClientV1211 = Get-Content (Join-Path $app "AiClient.java") -Raw
 $ultronUiV1211 = Get-Content (Join-Path $app "UltronUi.java") -Raw
 $manifestV1211 = Get-Content (Join-Path $root "AndroidManifest.xml") -Raw
 Assert-True ($homeV1211 -match 'ic_ai' -and $homeV1211.IndexOf('ic_ai') -gt $homeV1211.IndexOf('ic_call') -and $homeV1211.IndexOf('ic_ai') -lt $homeV1211.IndexOf('ic_settings') -and $homeV1211 -match 'AiHomeActivity\.class') "Home has the AI icon between Offline calls and Settings"
-Assert-True ($aiHomeV1211 -match 'OrbView' -and $aiHomeV1211 -match 'ul_tap_core' -and $aiHomeV1211 -match 'ul_chip_see' -and $aiHomeV1211 -match 'ul_chip_pilot' -and $aiHomeV1211 -match 'ul_ask' -and $aiHomeV1211 -match 'AiChat\.send' -and $aiHomeV1211 -match 'RecognizerIntent\.ACTION_RECOGNIZE_SPEECH' -and $aiHomeV1211 -match 'ul_tab_activity' -and $aiHomeV1211 -match 'ul_tab_pc') "the AI home has the orb, greeting, chips, Ask bar, chat sheet and voice"
-Assert-True ($aiManagerV1211 -match 'ul_ai_keys' -and $aiManagerV1211 -match 'ul_your_pc' -and $aiManagerV1211 -match 'ul_voice_language' -and $aiManagerV1211 -match 'ul_conversation' -and $aiManagerV1211 -match 'ul_look_theme' -and $aiManagerV1211 -match 'ul_support' -and $aiManagerV1211 -match 'ul_about' -and $aiManagerV1211 -notmatch 'AiChatActivity') "the AI manager matches the Ultron Settings page"
+Assert-True ($aiHomeV1211 -match 'Orb3DView' -and $aiHomeV1211 -match 'ul_tap_core' -and $aiHomeV1211 -match 'ul_chip_see' -and $aiHomeV1211 -match 'ul_chip_pilot' -and $aiHomeV1211 -match 'ul_ask' -and $aiHomeV1211 -match 'AiChat\.send' -and $aiHomeV1211 -match 'RecognizerIntent\.ACTION_RECOGNIZE_SPEECH' -and $aiHomeV1211 -match 'ul_tab_activity' -and $aiHomeV1211 -match 'ul_send') "the AI home has the orb, greeting, chips, Ask bar, chat sheet and voice"
+Assert-True ($aiManagerV1211 -match 'ul_ai_keys' -and $aiManagerV1211 -notmatch 'ul_your_pc' -and $aiManagerV1211 -match 'ul_voice_language' -and $aiManagerV1211 -match 'ul_conversation' -and $aiManagerV1211 -match 'ul_look_theme' -and $aiManagerV1211 -match 'ul_support' -and $aiManagerV1211 -match 'ul_about' -and $aiManagerV1211 -notmatch 'AiChatActivity') "the AI manager matches the Ultron Settings page"
 Assert-True ($aiSettingsV1211 -match 'AiKeys\.setKey' -and $aiSettingsV1211 -match 'AiKeys\.setCustom' -and $aiSettingsV1211 -match 'AiKeys\.linkPc' -and $aiSettingsV1211 -match 'AiConfig\.setLook' -and $aiSettingsV1211 -match 'AiConfig\.setColour' -and $aiSettingsV1211 -match 'AiConfig\.setLanguage' -and $aiSettingsV1211 -match 'AiConfig\.setVoiceSpeedPercent' -and $aiSettingsV1211 -match 'AiConfig\.setDetailed') "the Ultron settings pages save keys, PC link, voice, conversation and look"
 Assert-True ($aiKeysV1211 -match 'SecretBox\.seal' -and $aiKeysV1211 -match 'OPENROUTER' -and $aiKeysV1211 -match 'NVIDIA' -and $aiKeysV1211 -match 'CLAUDE' -and $aiKeysV1211 -match 'OPENAI' -and $aiKeysV1211 -match 'custom_endpoint') "AI keys cover the five providers and Another AI, sealed with the keystore"
 Assert-True ($aiClientV1211 -match 'buildOrder' -and $aiClientV1211 -match 'callAnthropic' -and $aiClientV1211 -match 'x-api-key' -and $aiClientV1211 -match 'last_ok') "free AI providers rotate, paid ones answer first when switched on, and Claude uses its own format"
-Assert-True ($aiChatsV1211 -match 'ai_chats\.json' -and $aiChatsV1211 -match 'ai_activity\.json' -and $ultronUiV1211 -match 'static final int RED' -and $aiHomeV1211 -match 'drawNeural' -and $aiHomeV1211 -match 'drawWeb' -and $aiHomeV1211 -match 'drawHumanoid') "chats, activity and the three orb looks are stored and drawn"
+Assert-True ($aiChatsV1211 -match 'ai_chats\.json' -and $aiChatsV1211 -match 'ai_activity\.json' -and $ultronUiV1211 -match 'static final int RED' -and (Test-Path (Join-Path $root 'assets/orb3d.html')) -and (Test-Path (Join-Path $root 'assets/three.min.js')) -and ((Get-Content (Join-Path $root 'assets/orb3d.html') -Raw) -match 'emSetLook')) "chats, activity and the three orb looks are stored and drawn"
 Assert-True ($manifestV1211 -match 'AiHomeActivity' -and $manifestV1211 -match 'AiSettingsActivity') "the AI home and settings pages are registered"
 $stringsV1211 = [xml](Get-Content (Join-Path $root "res/values/strings.xml") -Raw)
 $namesV1211 = @($stringsV1211.resources.string | ForEach-Object { $_.name })
@@ -833,6 +833,38 @@ Assert-True ($modelsV1212.Count -eq 0) "no model weights are inside the APK sour
 $runnerV1212 = Get-Content (Join-Path $root "run-tests.ps1") -Raw
 Assert-True ($runnerV1212 -match 'PcLink\.java' -and $runnerV1212 -match 'Gemma\.java' -and $runnerV1212 -match 'zxing-core-3\.5\.3\.jar') "tests compile PcLink and Gemma with the ZXing core jar"
 Assert-True ($testText -match 'PcLink\.decodeRgb' -and $testText -match 'PcLink\.parse' -and $testText -match 'Gemma\.fits' -and $testText -match 'Gemma\.serverCommand') "tests cover the QR decode, PC link parsing and Gemma helpers"
+
+# v1.213: three.js orb, AI input bar, LFM3 Omni, offline call upgrades
+$aiHomeV1213 = Get-Content (Join-Path $app "AiHomeActivity.java") -Raw
+$aiChatV1213 = Get-Content (Join-Path $app "AiChat.java") -Raw
+$aiChatsV1213 = Get-Content (Join-Path $app "AiChats.java") -Raw
+$aiClientV1213 = Get-Content (Join-Path $app "AiClient.java") -Raw
+$aiConfigV1213 = Get-Content (Join-Path $app "AiConfig.java") -Raw
+$gemmaV1213 = Get-Content (Join-Path $app "Gemma.java") -Raw
+$gemmaUiV1213 = Get-Content (Join-Path $app "GemmaActivity.java") -Raw
+$callV1213 = Get-Content (Join-Path $app "CallActivity.java") -Raw
+$callSessionV1213 = Get-Content (Join-Path $app "CallSession.java") -Raw
+$orbHtmlV1213 = Get-Content (Join-Path $root "assets/orb3d.html") -Raw
+Assert-True ($aiHomeV1213 -match 'Orb3DView' -and $orbHtmlV1213 -match 'three\.min\.js' -and $orbHtmlV1213 -match 'THREE\.WebGLRenderer' -and $orbHtmlV1213 -match 'emSetLook' -and (Test-Path (Join-Path $app 'Orb3DView.java'))) "the orb is a three.js WebGL scene in Orb3DView"
+Assert-True ($aiHomeV1213 -match 'R\.drawable\.ic_attach' -and $aiHomeV1213 -match 'R\.drawable\.ic_send' -and $aiHomeV1213 -match 'attachSheet' -and $aiHomeV1213 -match 'REQ_ATTACH_PHOTO' -and $aiHomeV1213 -match 'REQ_ATTACH_CAMERA' -and $aiHomeV1213 -match 'REQ_SCREEN_CONSENT' -and $aiHomeV1213 -match 'ScreenShotService' -and $aiHomeV1213 -match 'FileProvider\.getUriForFile') "the AI bar has attach (photo, camera, screen share) and send"
+Assert-True ($aiHomeV1213 -match 'toggleFloating' -and $aiHomeV1213 -match 'FloatingAiService' -and $aiHomeV1213 -match 'ACTION_MANAGE_OVERLAY_PERMISSION' -and $aiHomeV1213 -notmatch 'tabPc' -and $aiHomeV1213 -notmatch 'fillPc') "the home has a floating toggle and no My PC tab"
+Assert-True ($aiHomeV1213 -match 'selectedMsg' -and $aiHomeV1213 -match 'replyTo\(' -and $aiHomeV1213 -match 'copyMessage\(' -and $aiHomeV1213 -match 'reactTo\(' -and $aiHomeV1213 -match 'removeCurrentMessage' -and $aiChatsV1213 -match 'removeCurrentMessage' -and $aiChatsV1213 -match 'reactCurrent') "AI chat messages select for reply, copy, react and delete"
+Assert-True ($aiChatV1213 -match 'String image' -and $aiClientV1213 -match 'image_url' -and $aiClientV1213 -match 'data:image/jpeg;base64,' -and $aiHomeV1213 -match 'saveBitmap' -and $aiChatsV1213 -match 'msg\.optString\("image"') "pictures and screen captures travel with a message as vision input"
+Assert-True ((Test-Path (Join-Path $app 'ScreenShotService.java')) -and $manifestV1212 -match 'ScreenShotService' -and (Get-Content (Join-Path $app 'ScreenShotService.java') -Raw) -match 'registerCallback' -and (Get-Content (Join-Path $app 'ScreenShotService.java') -Raw) -match 'FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION') "screen share takes one picture in a foreground service after the MediaProjection callback"
+Assert-True ($aiConfigV1213 -match 'assistantName' -and $aiHomeV1213 -match 'assistantName' -and $aiSettingsV1212 -match 'ul_assistant_name' -and $aiConfigV1213 -match 'Your name is " \+ assistantName') "the AI assistant can be renamed"
+Assert-True ($aiSettingsV1212 -notmatch 'buildPc\(\);' -and $aiClientV1213 -notmatch 'list\.add\(AiKeys\.PC\)') "Your PC is removed from the menus and the AI order"
+Assert-True ($gemmaV1213 -match 'abliter8-ai/lfm3-2b-omni-abliter8-gguf' -and $gemmaV1213 -match 'Q6_K\.gguf' -and $gemmaV1213 -match 'Q8_0\.gguf' -and $gemmaV1213 -match 'mmproj-LFM3-Omni-2B-Abliter8-BF16\.gguf' -and $gemmaV1213 -match '--mmproj' -and $gemmaUiV1213 -match 'MMPROJ_NAME' -and $gemmaUiV1213 -match 'MMPROJ_URL') "LFM3 Omni Q6_K/Q8_0 and its mmproj image input are downloaded and loaded"
+Assert-True ((Test-Path (Join-Path $app 'CallNet.java')) -and $callV1213 -match 'CallNet\.watch' -and $callV1213 -match 'autoFind' -and $callV1213 -match 'autoAttempting = true' -and $callV1213 -match 'Stop watching' -and $callV1213 -match 'loadVideoThumb' -and $callV1213 -match 'autoPlayLatest' -and $callV1213 -match 'Autoplay videos') "offline calls auto-connect, watch online state, show video thumbnails, autoplay and stop screen share"
+Assert-True ($callV1213 -match 'buildSelBar' -and $callV1213 -match 'selectEntry' -and $callV1213 -match 'session\.reactEntry' -and $callV1213 -match 'session\.deleteEntry' -and $callV1213 -match 'callReply' -and $callSessionV1213 -match 'void reactEntry' -and $callSessionV1213 -match 'void deleteEntry') "call messages select for reply, copy, react and delete"
+$needV1213 = @('ul_attach', 'ul_attach_photo', 'ul_attach_camera', 'ul_attach_screen', 'ul_reply', 'ul_copy', 'ul_react', 'ul_delete_msg', 'ul_send', 'ul_screen_share', 'ul_assistant_name', 'ul_photo_message')
+$stringsV1213 = [xml](Get-Content (Join-Path $root 'res/values/strings.xml') -Raw)
+$namesV1213 = @($stringsV1213.resources.string | ForEach-Object { $_.name })
+$bnV1213 = [xml](Get-Content (Join-Path $root 'res/values-bn/strings.xml') -Raw)
+$bnNamesV1213 = @($bnV1213.resources.string | ForEach-Object { $_.name })
+Assert-True ((@($needV1213 | Where-Object { $namesV1213 -notcontains $_ })).Count -eq 0 -and (@($needV1213 | Where-Object { $bnNamesV1213 -notcontains $_ })).Count -eq 0) "v1.213 strings exist in English and Bangla"
+foreach ($iconV1213 in @('ic_attach', 'ic_send', 'ic_image', 'ic_screen_share', 'ic_videocam', 'ic_reply', 'ic_copy', 'ic_react', 'ic_close')) {
+    Assert-True (Test-Path (Join-Path $root "res/drawable/$iconV1213.xml")) "icon $iconV1213 exists"
+}
 
 if ($failed -gt 0) {
     Write-Host "$failed check(s) failed" -ForegroundColor Red

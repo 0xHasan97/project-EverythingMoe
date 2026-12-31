@@ -368,8 +368,10 @@ public final class TestMain {
         check("8081".equals(String.valueOf(Gemma.portOf("http://127.0.0.1:8081/v1")))
                 && "http://127.0.0.1:8081/v1/models".equals(Gemma.modelsUrl("http://127.0.0.1:8081/v1")),
                 "Gemma endpoint helpers");
-        check("google_gemma-3-1b-it-Q4_K_M.gguf".equals(Gemma.fileName(Gemma.MODELS[0].url)),
-                "Gemma model file name");
+        check("LFM3-Omni-2B-Abliter8-Q6_K.gguf".equals(Gemma.fileName(Gemma.MODELS[0].url)),
+                "LFM3 model file name");
+        check(Gemma.serverCommand("/x/y.gguf", "/x/mmproj.gguf", 8081)
+                .contains("--mmproj \"/x/mmproj.gguf\""), "LFM3 command loads the image input");
         existing.delete();
         dir.delete();
 

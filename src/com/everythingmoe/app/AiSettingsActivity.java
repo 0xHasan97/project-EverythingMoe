@@ -75,9 +75,6 @@ public class AiSettingsActivity extends Activity {
         if (PAGE_CUSTOM.equals(value)) {
             return getString(R.string.ul_custom_title);
         }
-        if (PAGE_PC.equals(value)) {
-            return getString(R.string.ul_your_pc);
-        }
         if (PAGE_VOICE.equals(value)) {
             return getString(R.string.ul_voice_language);
         }
@@ -100,8 +97,6 @@ public class AiSettingsActivity extends Activity {
         content.removeAllViews();
         if (PAGE_CUSTOM.equals(page)) {
             buildCustom();
-        } else if (PAGE_PC.equals(page)) {
-            buildPc();
         } else if (PAGE_VOICE.equals(page)) {
             buildVoice();
         } else if (PAGE_CONV.equals(page)) {
@@ -528,6 +523,25 @@ public class AiSettingsActivity extends Activity {
     // ---------------------------------------------------------------- Conversation
 
     private void buildConv() {
+        content.addView(UltronUi.caption(this, getString(R.string.ul_assistant_name)));
+        final EditText assistant = input(getString(R.string.ul_assistant_name_hint),
+                AiConfig.assistantName(this), false);
+        assistant.addTextChangedListener(new TextWatcher() {
+            @Override
+            public void beforeTextChanged(CharSequence s, int start, int count, int after) {
+            }
+
+            @Override
+            public void onTextChanged(CharSequence s, int start, int before, int count) {
+            }
+
+            @Override
+            public void afterTextChanged(Editable s) {
+                AiConfig.setAssistantName(AiSettingsActivity.this, s.toString());
+            }
+        });
+        content.addView(assistant);
+
         content.addView(UltronUi.caption(this, getString(R.string.ul_replies)));
         String[] replies = {getString(R.string.ul_short), getString(R.string.ul_detailed)};
         addCard(UltronUi.segmented(this, replies, AiConfig.detailed(this) ? 1 : 0,
