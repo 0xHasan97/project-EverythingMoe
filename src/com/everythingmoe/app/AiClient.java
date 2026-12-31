@@ -25,6 +25,8 @@ import java.util.Locale;
 final class AiClient {
 
     private static final int TIMEOUT_MS = 45000;
+    /** On-phone models on a phone CPU are slower; give them more time. */
+    private static final int LOCAL_TIMEOUT_MS = 180000;
 
     private AiClient() {
     }
@@ -50,12 +52,18 @@ final class AiClient {
 
     private static List<String> buildOrder(Context context) {
         List<String> list = new ArrayList<String>();
+        // Offline: the on-phone model answers first. Online: paid providers stay first.
+        boolean online = CallNet.online(context);
+        boolean gemma = AiKeys.configured(context, AiKeys.GEMMA);
+        if (!online && gemma) {
+            list.add(AiKeys.GEMMA);
+        }
         for (String id : AiKeys.PAID) {
             if (AiKeys.enabled(context, id) && AiKeys.configured(context, id)) {
                 list.add(id);
             }
         }
-        if (AiKeys.configured(context, AiKeys.GEMMA)) {
+        if (online && gemma) {
             list.add(AiKeys.GEMMA);
         }
         String lastOk = context.getSharedPreferences("ai_assistant", Context.MODE_PRIVATE)
@@ -111,7 +119,8 @@ final class AiClient {
         body.put("messages", messages);
         body.put("temperature", 0.4);
         body.put("max_tokens", 500);
-        String response = post(url, key, body.toString());
+        String response = post(url, key, body.toString(),
+                AiKeys.GEMMA.equals(id) ? LOCAL_TIMEOUT_MS : TIMEOUT_MS);
         JSONObject root = new JSONObject(response);
         if (root.has("error")) {
             JSONObject error = root.optJSONObject("error");
@@ -248,23 +257,23 @@ final class AiClient {
         }
     }
 
-    private static String post(String url, String key, String payload) throws Exception {
+    private static String post(String url, String key, String payload, int timeoutMs) throws Exception {
         if (url.toLowerCase(Locale.US).startsWith("https://")) {
-            return postHttps(url, key, payload);
+            return postHttps(url, key, payload, timeoutMs);
         }
         if (url.toLowerCase(Locale.US).startsWith("http://")) {
-            return postLocalHttp(url, key, payload);
+            return postLocalHttp(url, key, payload, timeoutMs);
         }
         throw new Exception("Use an https:// or http:// endpoint address");
     }
 
-    private static String postHttps(String url, String key, String payload) throws Exception {
+    private static String postHttps(String url, String key, String payload, int timeoutMs) throws Exception {
         HttpURLConnection connection = null;
         try {
             connection = (HttpURLConnection) new URL(url).openConnection();
             connection.setRequestMethod("POST");
-            connection.setConnectTimeout(TIMEOUT_MS);
-            connection.setReadTimeout(TIMEOUT_MS);
+            connection.setConnectTimeout(timeoutMs);
+            connection.setReadTimeout(timeoutMs);
             connection.setDoOutput(true);
             connection.setRequestProperty("Content-Type", "application/json; charset=utf-8");
             connection.setRequestProperty("Accept", "application/json");
@@ -295,7 +304,7 @@ final class AiClient {
     }
 
     /** Plain HTTP to a private or loopback address only (a local model server or a linked PC). */
-    private static String postLocalHttp(String url, String key, String payload) throws Exception {
+    private static String postLocalHttp(String url, String key, String payload, int timeoutMs) throws Exception {
         URL parsed = new URL(url);
         String host = parsed.getHost();
         InetAddress address = InetAddress.getByName(host);
@@ -309,8 +318,8 @@ final class AiClient {
         }
         Socket socket = new Socket();
         try {
-            socket.connect(new java.net.InetSocketAddress(address, port), TIMEOUT_MS);
-            socket.setSoTimeout(TIMEOUT_MS);
+            socket.connect(new java.net.InetSocketAddress(address, port), timeoutMs);
+            socket.setSoTimeout(timeoutMs);
             byte[] bytes = payload.getBytes("UTF-8");
             StringBuilder head = new StringBuilder();
             head.append("POST ").append(path).append(" HTTP/1.1\r\n");

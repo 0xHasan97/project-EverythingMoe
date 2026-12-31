@@ -513,7 +513,7 @@
     <string name="gm_remove_title">মডেল ফাইল মুছবেন?</string>
     <string name="gm_remove_body">মডেল ফাইলটি এই ফোন থেকে মুছে যাবে। আবার নামাতে বা অন্য ফাইল বাছতে পারবেন।</string>
     <string name="gm_runtime_title">এই ফোনে লোকাল সার্ভার</string>
-    <string name="gm_runtime_note">জেমার জন্য Termux-এর llama.cpp বা লোকাল এআই সার্ভার অ্যাপের মতো একটি রানটাইম লাগে। মডেল ফাইল দিয়ে সেটি চালু করুন, তারপর নিচের ঠিকানা পরীক্ষা করুন। Termux থাকলে Start and test নিজেই সার্ভার চালু করার চেষ্টা করে।</string>
+    <string name="gm_runtime_note">LFM3 Omni-র জন্য LFM3 Omni সাপোর্টসহ llama.cpp লাগে (llama.cpp pull request 31257 বা নতুন), যেমন Termux-এর llama.cpp বা লোকাল এআই সার্ভার অ্যাপ। মডেল ফাইল, ইমেজ ইনপুট (mmproj), --jinja ও --reasoning off দিয়ে চালু করুন, তারপর নিচের ঠিকানা পরীক্ষা করুন। Termux থাকলে Start and test নিজেই সার্ভার চালু করার চেষ্টা করে।</string>
     <string name="gm_server_address">সার্ভারের ঠিকানা</string>
     <string name="gm_server_model">সার্ভার যে মডেলের নাম বলে</string>
     <string name="gm_state_ready">জেমা প্রস্তুত এবং ফ্রি কীগুলোর আগে ব্যবহৃত হয়।</string>
@@ -525,7 +525,7 @@
     <string name="gm_checking_server">লোকাল সার্ভার দেখা হচ্ছে…</string>
     <string name="gm_need_model">আগে একটি মডেল ফাইল যোগ করুন।</string>
     <string name="gm_ready_toast">জেমা প্রস্তুত।</string>
-    <string name="gm_start_help">সেই ঠিকানায় কোনো সার্ভার সাড়া দেয়নি। মডেল ফাইল দিয়ে একটি লোকাল এআই সার্ভার চালু করুন, তারপর আবার Start and test চাপুন। Termux থাকলে এবং বাইরের অ্যাপের অনুমতি দিলে অ্যাপটি আপনার হয়ে llama-server চালানোর চেষ্টা করে।</string>
+    <string name="gm_start_help">সেই ঠিকানায় কোনো সার্ভার সাড়া দেয়নি। LFM3 Omni সাপোর্টসহ (pull request 31257 বা নতুন) llama.cpp মডেল ফাইল, ইমেজ ইনপুট (mmproj), --jinja ও --reasoning off দিয়ে চালু করুন, তারপর আবার Start and test চাপুন। Termux থাকলে এবং বাইরের অ্যাপের অনুমতি দিলে অ্যাপটি আপনার হয়ে llama-server চালানোর চেষ্টা করে।</string>
     <string name="gm_termux_wait">Termux-কে সার্ভার চালু করতে বলা হয়েছে, কিন্তু এটি এখনো সাড়া দেয়নি।</string>
     <string name="gm_start_title">লোকাল সার্ভার চালু করুন</string>
     <string name="gm_command_label">কমান্ড:</string>

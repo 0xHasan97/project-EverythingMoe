@@ -121,12 +121,45 @@ final class Gemma {
         return serverCommand(modelPath, "", port);
     }
 
-    /** Command with the image input file (mmproj) when it is on the phone. */
+    /**
+     * Command with the image input file (mmproj) when it is on the phone. The LFM3 Omni
+     * model card asks for --jinja and --reasoning off: the chat template needs jinja and
+     * the model is not a reasoning model.
+     */
     static String serverCommand(String modelPath, String mmprojPath, int port) {
         String command = "llama-server -m \"" + modelPath + "\" ";
         if (mmprojPath != null && mmprojPath.length() > 0) {
             command += "--mmproj \"" + mmprojPath + "\" ";
         }
-        return command + "--host 127.0.0.1 --port " + port;
+        return command + "--jinja --reasoning off --host 127.0.0.1 --port " + port;
+    }
+
+    /** True for an image input file (mmproj) from the LFM3 Omni download or a pick. */
+    static boolean isMmprojName(String name) {
+        if (name == null) {
+            return false;
+        }
+        String lower = name.toLowerCase(Locale.US);
+        return lower.startsWith("mmproj") && lower.endsWith(".gguf");
+    }
+
+    /** The image input file in the model folder: the app's own file first, else any mmproj GGUF. */
+    static String findMmproj(java.io.File dir) {
+        if (dir == null) {
+            return "";
+        }
+        java.io.File own = new java.io.File(dir, MMPROJ_NAME);
+        if (own.isFile()) {
+            return own.getAbsolutePath();
+        }
+        java.io.File[] files = dir.listFiles();
+        if (files != null) {
+            for (java.io.File file : files) {
+                if (file.isFile() && isMmprojName(file.getName())) {
+                    return file.getAbsolutePath();
+                }
+            }
+        }
+        return "";
     }
 }

@@ -756,7 +756,7 @@
     <string name="gm_remove_title">Remove the model file?</string>
     <string name="gm_remove_body">The model file and its image input file are deleted from this phone. You can download them again or choose another file.</string>
     <string name="gm_runtime_title">Local server on this phone</string>
-    <string name="gm_runtime_note">LFM3 Omni needs a runtime such as llama.cpp in Termux or a local AI server app. Start it with the model file and the image input (mmproj), then test the address below. If Termux is installed, Start and test tries to launch the server for you.</string>
+    <string name="gm_runtime_note">LFM3 Omni needs a llama.cpp build with LFM3 Omni support (llama.cpp pull request 31257 or newer), for example llama.cpp in Termux or a local AI server app. Start it with the model file, the image input (mmproj), --jinja and --reasoning off, then test the address below. If Termux is installed, Start and test tries to launch the server for you.</string>
     <string name="gm_server_address">Server address</string>
     <string name="gm_server_model">Model name the server reports</string>
     <string name="gm_state_ready">LFM3 Omni is ready and is used before the free keys.</string>
@@ -768,7 +768,7 @@
     <string name="gm_checking_server">Checking the local server…</string>
     <string name="gm_need_model">Add a model file first.</string>
     <string name="gm_ready_toast">LFM3 Omni is ready.</string>
-    <string name="gm_start_help">No server answered at that address. Start a local AI server with the model file and its image input (mmproj), then tap Start and test again. If Termux is installed and allows external apps, the app tries to run llama-server for you.</string>
+    <string name="gm_start_help">No server answered at that address. Start a llama.cpp build with LFM3 Omni support (pull request 31257 or newer) with the model file, its image input (mmproj), --jinja and --reasoning off, then tap Start and test again. If Termux is installed and allows external apps, the app tries to run llama-server for you.</string>
     <string name="gm_termux_wait">Termux was asked to start the server, but it did not answer yet.</string>
     <string name="gm_start_title">Start the local server</string>
     <string name="gm_command_label">Command:</string>

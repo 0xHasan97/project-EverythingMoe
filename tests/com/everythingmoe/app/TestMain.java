@@ -363,15 +363,31 @@ public final class TestMain {
         check(PcLink.parse("hello world") == null, "PC link needs an address");
         check(Gemma.fits(1024L * 1024 * 1024, 806058496L)
                 && !Gemma.fits(900L * 1024 * 1024, 806058496L), "Gemma space check keeps a buffer");
-        check("llama-server -m \"/x/y.gguf\" --host 127.0.0.1 --port 8081"
-                .equals(Gemma.serverCommand("/x/y.gguf", 8081)), "Gemma server command");
+        check("llama-server -m \"/x/y.gguf\" --jinja --reasoning off --host 127.0.0.1 --port 8081"
+                .equals(Gemma.serverCommand("/x/y.gguf", 8081)), "LFM3 server command uses jinja and no reasoning");
         check("8081".equals(String.valueOf(Gemma.portOf("http://127.0.0.1:8081/v1")))
                 && "http://127.0.0.1:8081/v1/models".equals(Gemma.modelsUrl("http://127.0.0.1:8081/v1")),
                 "Gemma endpoint helpers");
         check("LFM3-Omni-2B-Abliter8-Q6_K.gguf".equals(Gemma.fileName(Gemma.MODELS[0].url)),
                 "LFM3 model file name");
         check(Gemma.serverCommand("/x/y.gguf", "/x/mmproj.gguf", 8081)
-                .contains("--mmproj \"/x/mmproj.gguf\""), "LFM3 command loads the image input");
+                .contains("--mmproj \"/x/mmproj.gguf\" --jinja --reasoning off"), "LFM3 command loads the image input");
+        check(Gemma.isMmprojName("mmproj-LFM3-Omni-2B-F16.gguf")
+                && Gemma.isMmprojName("MMPROJ-LFM3-Omni-2B-Abliter8-BF16.GGUF")
+                && !Gemma.isMmprojName("LFM3-Omni-2B-Abliter8-Q6_K.gguf"),
+                "mmproj file names are told apart from model files");
+        java.io.File mmDir = new java.io.File(dir, "mmproj");
+        mmDir.mkdirs();
+        check("".equals(Gemma.findMmproj(mmDir)), "mmproj search finds nothing in an empty folder");
+        java.io.File other = new java.io.File(mmDir, "mmproj-LFM3-Omni-2B-F16.gguf");
+        other.createNewFile();
+        check(other.getAbsolutePath().equals(Gemma.findMmproj(mmDir)), "mmproj search accepts the AtomicChat file name");
+        java.io.File own = new java.io.File(mmDir, Gemma.MMPROJ_NAME);
+        own.createNewFile();
+        check(own.getAbsolutePath().equals(Gemma.findMmproj(mmDir)), "mmproj search prefers the app's own file");
+        own.delete();
+        other.delete();
+        mmDir.delete();
         existing.delete();
         dir.delete();
 

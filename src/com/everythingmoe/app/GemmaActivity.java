@@ -121,8 +121,7 @@ public class GemmaActivity extends Activity {
 
     /** Image input file next to the model, or an empty string when it is not there. */
     private String mmprojPath() {
-        File file = new File(modelDir(), Gemma.MMPROJ_NAME);
-        return file.exists() ? file.getAbsolutePath() : "";
+        return Gemma.findMmproj(modelDir());
     }
 
     private long freeBytes(File dir) {
@@ -511,12 +510,13 @@ public class GemmaActivity extends Activity {
             if (!part.renameTo(target)) {
                 throw new Exception("cannot save the file");
             }
-            if (!isGguf(target)) {
+            if (isGguf(target)) {
+                if (!Gemma.MMPROJ_NAME.equals(fileName)) {
+                    AiKeys.setGemmaModel(this, target.getAbsolutePath(), fileName, target.length());
+                }
+            } else {
                 target.delete();
                 throw new Exception(getString(R.string.gm_not_gguf));
-            }
-            if (!Gemma.MMPROJ_NAME.equals(fileName)) {
-                AiKeys.setGemmaModel(this, target.getAbsolutePath(), fileName, target.length());
             }
         } finally {
             if (out != null) {
@@ -701,7 +701,10 @@ public class GemmaActivity extends Activity {
             if (!part.renameTo(target)) {
                 throw new Exception("cannot save the file");
             }
-            AiKeys.setGemmaModel(this, target.getAbsolutePath(), name, target.length());
+            // An image input file (mmproj) sits next to the model; it never replaces the model.
+            if (!Gemma.isMmprojName(name) && !Gemma.MMPROJ_NAME.equals(name)) {
+                AiKeys.setGemmaModel(this, target.getAbsolutePath(), name, target.length());
+            }
         } finally {
             if (out != null) {
                 try {
@@ -732,14 +735,21 @@ public class GemmaActivity extends Activity {
                     @Override
                     public void run() {
                         AiKeys.clearGemmaModel(GemmaActivity.this);
-                        final File mmproj = new File(modelDir(), Gemma.MMPROJ_NAME);
+                        final File dir = modelDir();
+                        final File[] files = dir.listFiles();
                         Bg.io(new Runnable() {
                             @Override
                             public void run() {
                                 if (path.length() > 0) {
                                     new File(path).delete();
                                 }
-                                mmproj.delete();
+                                if (files != null) {
+                                    for (File file : files) {
+                                        if (Gemma.isMmprojName(file.getName())) {
+                                            file.delete();
+                                        }
+                                    }
+                                }
                             }
                         });
                         rebuild();
