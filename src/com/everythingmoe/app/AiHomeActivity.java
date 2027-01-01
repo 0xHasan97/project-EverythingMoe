@@ -501,7 +501,7 @@ public class AiHomeActivity extends Activity {
         int res = hour < 12 ? R.string.ul_good_morning
                 : hour < 17 ? R.string.ul_good_afternoon : R.string.ul_good_evening;
         greeting.setText(getString(res, AiConfig.callName(this)));
-        if (!AiConfig.configured(this)) {
+        if (!AiConfig.configured(this) && !Cactus.ready(this, Cactus.NEEDLE3)) {
             hint.setText(R.string.ul_hint_no_key);
         } else if (PilotService.connected()) {
             hint.setText(R.string.ul_hint_pilot);
@@ -825,13 +825,21 @@ public class AiHomeActivity extends Activity {
         if (text == null || text.length() == 0) {
             return;
         }
-        if (AiConfig.voiceModel(this) && VoiceOut.speakModel(this, text,
-                AiConfig.femaleVoice(this), new Runnable() {
-                    @Override
-                    public void run() {
-                        speakPhone(text);
-                    }
-                })) {
+        final Runnable phone = new Runnable() {
+            @Override
+            public void run() {
+                speakPhone(text);
+            }
+        };
+        String choice = AiModules.choice(this, AiModules.TTS);
+        String provider = AiModules.apiProvider(this, AiModules.TTS);
+        if (provider.length() > 0 && VoiceOut.speakProvider(this, provider, text,
+                AiConfig.femaleVoice(this), phone)) {
+            return;
+        }
+        boolean wantModel = AiModules.MODEL.equals(choice)
+                || (AiModules.AUTO.equals(choice) && AiConfig.voiceModel(this));
+        if (wantModel && VoiceOut.speakModel(this, text, AiConfig.femaleVoice(this), phone)) {
             return;
         }
         speakPhone(text);

@@ -33,6 +33,10 @@ public class AiSettingsActivity extends Activity {
     static final String PAGE_VOICE = "voice";
     static final String PAGE_CONV = "conv";
     static final String PAGE_LOOK = "look";
+    static final String PAGE_MODULES = "modules";
+    private final android.os.Handler tick = new android.os.Handler(android.os.Looper.getMainLooper());
+    private final java.util.Map<String, TextView> modelStatus = new java.util.HashMap<String, TextView>();
+    private final java.util.Map<String, TextView> modelActions = new java.util.HashMap<String, TextView>();
     static final String PAGE_SUPPORT = "support";
     static final String PAGE_ABOUT = "about";
 
@@ -74,6 +78,12 @@ public class AiSettingsActivity extends Activity {
         build();
     }
 
+    @Override
+    protected void onPause() {
+        super.onPause();
+        tick.removeCallbacksAndMessages(null);
+    }
+
     private String titleFor(String value) {
         if (PAGE_CUSTOM.equals(value)) {
             return getString(R.string.ul_custom_title);
@@ -87,6 +97,9 @@ public class AiSettingsActivity extends Activity {
         if (PAGE_LOOK.equals(value)) {
             return getString(R.string.ul_look_theme);
         }
+        if (PAGE_MODULES.equals(value)) {
+            return getString(R.string.ul_modules);
+        }
         if (PAGE_SUPPORT.equals(value)) {
             return getString(R.string.ul_support);
         }
@@ -97,8 +110,11 @@ public class AiSettingsActivity extends Activity {
     }
 
     private void build() {
+        tick.removeCallbacksAndMessages(null);
         content.removeAllViews();
-        if (PAGE_CUSTOM.equals(page)) {
+        if (PAGE_MODULES.equals(page)) {
+            buildModules();
+        } else if (PAGE_CUSTOM.equals(page)) {
             buildCustom();
         } else if (PAGE_VOICE.equals(page)) {
             buildVoice();
@@ -177,6 +193,181 @@ public class AiSettingsActivity extends Activity {
             }
         });
         return toggle;
+    }
+
+    // ---------------------------------------------------------------- modules
+
+    private void buildModules() {
+        TextView intro = note(getString(R.string.ul_modules_note), 14.5f, 0xFFC9B8B4);
+        intro.setPadding(0, Ui.dp(this, 4), 0, Ui.dp(this, 16));
+        content.addView(intro);
+
+        content.addView(UltronUi.caption(this, getString(R.string.ul_modules_caption)));
+        LinearLayout modules = UltronUi.card(this);
+        for (int i = 0; i < AiModules.SEGMENTS.length; i++) {
+            final String segment = AiModules.SEGMENTS[i];
+            if (i > 0) {
+                UltronUi.divider(modules);
+            }
+            LinearLayout row = UltronUi.listRow(this, R.drawable.ic_ai,
+                    AiModules.segmentName(this, segment), AiModules.summary(this, segment), true);
+            row.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    pickModule(segment);
+                }
+            });
+            modules.addView(row);
+        }
+        addCard(modules, 14);
+
+        content.addView(UltronUi.caption(this, getString(R.string.ul_cactus_caption)));
+        TextView cactusNote = note(getString(R.string.ul_cactus_note), 13f, UltronUi.DIM);
+        cactusNote.setPadding(Ui.dp(this, 4), 0, Ui.dp(this, 4), Ui.dp(this, 8));
+        content.addView(cactusNote);
+        final LinearLayout models = UltronUi.card(this);
+        modelStatus.clear();
+        modelActions.clear();
+        for (int i = 0; i < Cactus.IDS.length; i++) {
+            final String id = Cactus.IDS[i];
+            if (i > 0) {
+                UltronUi.divider(models);
+            }
+            LinearLayout row = new LinearLayout(this);
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            row.setPadding(Ui.dp(this, 14), Ui.dp(this, 12), Ui.dp(this, 14), Ui.dp(this, 12));
+            LinearLayout texts = new LinearLayout(this);
+            texts.setOrientation(LinearLayout.VERTICAL);
+            texts.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            texts.addView(UltronUi.word(this, Cactus.title(this, id), 15f, UltronUi.TEXT, true));
+            TextView status = UltronUi.word(this, modelStatusText(id), 12.5f, UltronUi.DIM, false);
+            status.setPadding(0, Ui.dp(this, 2), 0, 0);
+            texts.addView(status);
+            modelStatus.put(id, status);
+            row.addView(texts);
+            final TextView action = UltronUi.button(this, modelActionLabel(id), !Cactus.downloaded(this, id));
+            action.setPadding(Ui.dp(this, 12), Ui.dp(this, 7), Ui.dp(this, 12), Ui.dp(this, 7));
+            action.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    if (Cactus.downloading(id)) {
+                        return;
+                    }
+                    if (Cactus.downloaded(AiSettingsActivity.this, id)) {
+                        Cactus.delete(AiSettingsActivity.this, id);
+                        build();
+                        return;
+                    }
+                    Cactus.download(AiSettingsActivity.this, id, null, new Runnable() {
+                        @Override
+                        public void run() {
+                            if (!isFinishing()) {
+                                build();
+                            }
+                        }
+                    });
+                    startTicker();
+                }
+            });
+            modelActions.put(id, action);
+            row.addView(action);
+            models.addView(row);
+        }
+        addCard(models, 8);
+
+        TextView mirageNote = note(getString(R.string.ul_cactus_no_vision_bad), 13f, UltronUi.DIM);
+        mirageNote.setPadding(Ui.dp(this, 4), 0, Ui.dp(this, 4), Ui.dp(this, 14));
+        content.addView(mirageNote);
+        startTicker();
+    }
+
+    private String modelStatusText(String id) {
+        String size = getString(R.string.ul_cactus_mb, String.valueOf(Math.round(Cactus.size(id) / 1048576.0)));
+        if (Cactus.downloaded(this, id)) {
+            return getString(R.string.ul_cactus_state_ready, size);
+        }
+        if (Cactus.downloading(id)) {
+            return getString(R.string.ul_cactus_state_busy, size);
+        }
+        return getString(R.string.ul_cactus_state_none, size);
+    }
+
+    private String modelActionLabel(String id) {
+        if (Cactus.downloaded(this, id)) {
+            return getString(R.string.ul_cactus_delete);
+        }
+        if (Cactus.downloading(id)) {
+            return getString(R.string.ul_cactus_wait);
+        }
+        return getString(R.string.ul_cactus_download);
+    }
+
+    private void startTicker() {
+        tick.removeCallbacksAndMessages(null);
+        boolean busy = false;
+        for (String id : Cactus.IDS) {
+            if (Cactus.downloading(id)) {
+                busy = true;
+            }
+        }
+        if (!busy || !PAGE_MODULES.equals(page)) {
+            return;
+        }
+        tick.postDelayed(new Runnable() {
+            @Override
+            public void run() {
+                if (isFinishing() || !PAGE_MODULES.equals(page)) {
+                    return;
+                }
+                for (String id : Cactus.IDS) {
+                    TextView status = modelStatus.get(id);
+                    if (status != null) {
+                        status.setText(modelStatusText(id));
+                    }
+                    TextView action = modelActions.get(id);
+                    if (action != null) {
+                        action.setText(modelActionLabel(id));
+                    }
+                }
+                startTicker();
+            }
+        }, 500);
+    }
+
+    private void pickModule(final String segment) {
+        final String[] values = AiModules.options(segment);
+        final String[] labels = new String[values.length];
+        for (int i = 0; i < values.length; i++) {
+            labels[i] = AiModules.describe(this, values[i]);
+        }
+        int selected = AiModules.indexOf(segment, AiModules.choice(this, segment));
+        Menus.sheet(this, AiModules.segmentName(this, segment), labels, selected, new Menus.Choice() {
+            @Override
+            public void picked(int index) {
+                if (index < 0 || index >= values.length) {
+                    return;
+                }
+                String value = values[index];
+                String offline = AiModules.offlineId(value);
+                if (offline.length() > 0 && !Cactus.downloaded(AiSettingsActivity.this, offline)) {
+                    Toast.makeText(AiSettingsActivity.this, R.string.ul_cactus_download_first,
+                            Toast.LENGTH_LONG).show();
+                    return;
+                }
+                if (offline.length() > 0 && !Cactus.engineReady(AiSettingsActivity.this)) {
+                    Toast.makeText(AiSettingsActivity.this, R.string.ul_cactus_no_engine,
+                            Toast.LENGTH_LONG).show();
+                    return;
+                }
+                if (Cactus.MIRAGE.equals(offline)) {
+                    Menus.message(AiSettingsActivity.this, Cactus.title(AiSettingsActivity.this, offline),
+                            getString(R.string.ul_cactus_no_vision));
+                }
+                AiModules.setChoice(AiSettingsActivity.this, segment, value);
+                build();
+            }
+        });
     }
 
     // ---------------------------------------------------------------- AI and keys

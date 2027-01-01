@@ -44,6 +44,7 @@ import java.util.Locale;
 public class FloatingAiService extends Service {
 
     static volatile boolean running;
+    private static volatile FloatingAiService active;
 
     private WindowManager wm;
     private View bubble;
@@ -54,18 +55,34 @@ public class FloatingAiService extends Service {
                 public void onSharedPreferenceChanged(android.content.SharedPreferences prefs,
                         String key) {
                     final Orb3DView view = bubbleOrb;
-                    if (view != null) {
-                        main.post(new Runnable() {
-                            @Override
-                            public void run() {
+                    final Orb3DView big = panelOrb;
+                    main.post(new Runnable() {
+                        @Override
+                        public void run() {
+                            if (view != null) {
                                 AiConfig.applyModel(FloatingAiService.this, view);
                             }
-                        });
-                    }
+                            if (big != null) {
+                                AiConfig.applyModel(FloatingAiService.this, big);
+                            }
+                            refreshHeader();
+                        }
+                    });
                 }
             };
     private WindowManager.LayoutParams bubbleParams;
     private View panel;
+    private Orb3DView panelOrb;
+    private TextView panelBrand;
+    private TextView panelState;
+    private TextView panelGreeting;
+    private TextView panelHint;
+    private LinearLayout panelChipRow;
+    private LinearLayout panelChipPilot;
+    private LinearLayout panelChipSee;
+    private LinearLayout attachChip;
+    private String attachImage = "";
+    private int shownCount = -1;
     private LinearLayout messages;
     private ScrollView scroll;
     private EditText input;
@@ -87,6 +104,7 @@ public class FloatingAiService extends Service {
     @Override
     public void onCreate() {
         super.onCreate();
+        active = this;
         Themes.apply(this);
         wm = (WindowManager) getSystemService(WINDOW_SERVICE);
         AiConfig.watch(this, modelWatcher);
@@ -141,6 +159,9 @@ public class FloatingAiService extends Service {
     @Override
     public void onDestroy() {
         running = false;
+        if (active == this) {
+            active = null;
+        }
         AiConfig.unwatch(this, modelWatcher);
         closePanel();
         removeBubble();
@@ -175,6 +196,10 @@ public class FloatingAiService extends Service {
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
         orbLp.setMargins(dp(4), dp(4), dp(4), dp(4));
         box.addView(bubbleOrb, orbLp);
+        // A transparent shield takes the touches: the WebView below would swallow them.
+        final View shield = new View(this);
+        box.addView(shield, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         AiConfig.applyModel(this, bubbleOrb);
         int type = Build.VERSION.SDK_INT >= 26
                 ? WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
@@ -184,7 +209,7 @@ public class FloatingAiService extends Service {
         bubbleParams.gravity = Gravity.TOP | Gravity.START;
         bubbleParams.x = Math.max(0, metrics.widthPixels - size - dp(10));
         bubbleParams.y = (int) (metrics.heightPixels * 0.36f);
-        box.setOnTouchListener(new View.OnTouchListener() {
+        shield.setOnTouchListener(new View.OnTouchListener() {
             float downX;
             float downY;
             int baseX;
@@ -285,8 +310,8 @@ public class FloatingAiService extends Service {
             return;
         }
         final DisplayMetrics metrics = getResources().getDisplayMetrics();
-        int width = Math.min(metrics.widthPixels - dp(20), dp(360));
-        int height = Math.min((int) (metrics.heightPixels * 0.62f), dp(480));
+        int width = Math.min(metrics.widthPixels - dp(14), dp(400));
+        int height = Math.min((int) (metrics.heightPixels * 0.82f), dp(660));
 
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
@@ -294,13 +319,44 @@ public class FloatingAiService extends Service {
         box.setClipToOutline(true);
         box.setPadding(dp(12), dp(8), dp(12), dp(10));
 
+        // Header: brand + state, model switch, open the full home page, hide.
         LinearLayout header = new LinearLayout(this);
         header.setOrientation(LinearLayout.HORIZONTAL);
         header.setGravity(Gravity.CENTER_VERTICAL);
-        header.addView(Ui.label(this, getString(R.string.ai_panel_title), 15f, Ui.TEXT, true),
-                new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        LinearLayout brandBlock = new LinearLayout(this);
+        brandBlock.setOrientation(LinearLayout.VERTICAL);
+        panelBrand = UltronUi.word(this, getString(R.string.ul_brand), 15f, UltronUi.TEXT, true);
+        panelBrand.setLetterSpacing(0.2f);
+        brandBlock.addView(panelBrand);
+        panelState = UltronUi.word(this, "", 11f, UltronUi.DIM, false);
+        panelState.setPadding(0, dp(2), 0, 0);
+        brandBlock.addView(panelState);
+        header.addView(brandBlock, new LinearLayout.LayoutParams(0,
+                ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        android.widget.ImageView look = new android.widget.ImageView(this);
+        look.setImageResource(R.drawable.ic_agent);
+        look.setColorFilter(0xFFF4ECE6);
+        look.setPadding(dp(9), dp(9), dp(9), dp(9));
+        look.setContentDescription(getString(R.string.ul_look_theme));
+        look.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                cycleModel();
+            }
+        });
+        header.addView(look, new LinearLayout.LayoutParams(dp(38), dp(38)));
+        TextView openHome = panelButton(getString(R.string.ul_float_open), false);
+        openHome.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                Intent home = new Intent(FloatingAiService.this, AiHomeActivity.class);
+                home.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+                startActivity(home);
+            }
+        });
+        header.addView(openHome, panelSlot(4));
         TextView hide = Ui.label(this, getString(R.string.ai_panel_hide), 20f, Ui.TEXT_DIM, false);
-        hide.setPadding(dp(12), dp(2), dp(4), dp(2));
+        hide.setPadding(dp(10), dp(2), dp(4), dp(2));
         hide.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -309,6 +365,110 @@ public class FloatingAiService extends Service {
         });
         header.addView(hide);
         box.addView(header);
+
+        // Same orb as the AI home page; double tap it to talk.
+        FrameLayout orbHolder = new FrameLayout(this);
+        orbHolder.setContentDescription(getString(R.string.ul_double_tap_core));
+        panelOrb = new Orb3DView(this);
+        orbHolder.addView(panelOrb, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        View orbShield = new View(this);
+        orbHolder.addView(orbShield, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        orbShield.setOnTouchListener(new View.OnTouchListener() {
+            long lastTap;
+            float downX;
+            float downY;
+
+            @Override
+            public boolean onTouch(View v, MotionEvent event) {
+                int action = event.getActionMasked();
+                if (action == MotionEvent.ACTION_DOWN) {
+                    downX = event.getX();
+                    downY = event.getY();
+                    return true;
+                }
+                if (action == MotionEvent.ACTION_UP) {
+                    if (Math.abs(event.getX() - downX) > dp(24)
+                            || Math.abs(event.getY() - downY) > dp(24)) {
+                        lastTap = 0;
+                        return true;
+                    }
+                    long now = System.currentTimeMillis();
+                    if (now - lastTap < 340) {
+                        lastTap = 0;
+                        listen();
+                    } else {
+                        lastTap = now;
+                    }
+                    return true;
+                }
+                return true;
+            }
+        });
+        box.addView(orbHolder, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(126)));
+
+        panelGreeting = UltronUi.word(this, "", 15f, UltronUi.TEXT, true);
+        panelGreeting.setGravity(Gravity.CENTER);
+        box.addView(panelGreeting, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        panelHint = UltronUi.word(this, "", 12f, 0xFFE8DEDA, false);
+        panelHint.setGravity(Gravity.CENTER);
+        panelHint.setBackground(UltronUi.round(this, 0xFF2A1713, 0xFF33201B, 14f));
+        panelHint.setPadding(dp(12), dp(7), dp(12), dp(7));
+        LinearLayout.LayoutParams hintLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        hintLp.topMargin = dp(6);
+        box.addView(panelHint, hintLp);
+
+        // Quick chips, same as the home page.
+        android.widget.HorizontalScrollView chips = new android.widget.HorizontalScrollView(this);
+        chips.setHorizontalScrollBarEnabled(false);
+        panelChipRow = new LinearLayout(this);
+        panelChipRow.setOrientation(LinearLayout.HORIZONTAL);
+        panelChipRow.setPadding(0, dp(8), 0, dp(2));
+        panelChipSee = panelChip(getString(R.string.ul_chip_see), R.drawable.ic_camera);
+        panelChipSee.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                openCameraFromFloat();
+            }
+        });
+        panelChipRow.addView(panelChipSee);
+        panelChipPilot = panelChip(getString(R.string.ul_chip_pilot), R.drawable.ic_agent);
+        panelChipPilot.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                Intent home = new Intent(FloatingAiService.this, AiHomeActivity.class);
+                home.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+                startActivity(home);
+            }
+        });
+        LinearLayout.LayoutParams pilotLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        pilotLp.leftMargin = dp(8);
+        panelChipRow.addView(panelChipPilot, pilotLp);
+        chips.addView(panelChipRow, new android.widget.HorizontalScrollView.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        box.addView(chips, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        // Attachment chip (camera picture waiting for a question).
+        attachChip = panelChip(getString(R.string.ul_float_picture_attached), R.drawable.ic_image);
+        attachChip.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                attachImage = "";
+                updateAttachChip();
+            }
+        });
+        attachChip.setVisibility(View.GONE);
+        LinearLayout.LayoutParams attachLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        attachLp.topMargin = dp(6);
+        box.addView(attachChip, attachLp);
 
         scroll = new ScrollView(this);
         scroll.setClipToPadding(false);
@@ -319,18 +479,6 @@ public class FloatingAiService extends Service {
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         box.addView(scroll, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
-
-        List<AiChat.Msg> history = AiChat.history(this);
-        if (history.isEmpty()) {
-            addBubble("assistant", getString(R.string.ai_panel_welcome));
-        }
-        for (AiChat.Msg msg : history) {
-            String text = msg.content;
-            if (msg.hasAudio() && text.length() == 0) {
-                text = "\uD83C\uDFA4  " + getString(R.string.ul_voice_message);
-            }
-            addBubble(msg.role, text);
-        }
 
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
@@ -384,11 +532,13 @@ public class FloatingAiService extends Service {
                 WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL, PixelFormat.TRANSLUCENT);
         params.gravity = Gravity.TOP | Gravity.START;
         params.x = (metrics.widthPixels - width) / 2;
-        params.y = (int) (metrics.heightPixels * 0.14f);
+        params.y = (int) (metrics.heightPixels * 0.08f);
         params.softInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE;
         try {
             wm.addView(box, params);
             panel = box;
+            refreshHeader();
+            rebuildMessages();
             input.requestFocus();
             input.postDelayed(new Runnable() {
                 @Override
@@ -399,9 +549,168 @@ public class FloatingAiService extends Service {
                     }
                 }
             }, 150);
+            main.postDelayed(syncTick, 1200);
         } catch (RuntimeException e) {
             panel = null;
         }
+    }
+
+    /** Keeps the panel in step with the home page: model, greeting, hint, history. */
+    private final Runnable syncTick = new Runnable() {
+        @Override
+        public void run() {
+            if (panel == null) {
+                return;
+            }
+            refreshHeader();
+            int count = AiChat.history(FloatingAiService.this).size();
+            if (!busy && count != shownCount) {
+                rebuildMessages();
+            }
+            main.postDelayed(this, 1200);
+        }
+    };
+
+    private void refreshHeader() {
+        if (panel == null) {
+            return;
+        }
+        String name = AiConfig.assistantName(this);
+        if (panelBrand != null) {
+            panelBrand.setText(name.toUpperCase(Locale.US));
+        }
+        if (panelState != null) {
+            panelState.setText("\u25CB " + getString(R.string.ul_standalone));
+        }
+        if (panelGreeting != null) {
+            int hour = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY);
+            int res = hour < 12 ? R.string.ul_good_morning
+                    : hour < 17 ? R.string.ul_good_afternoon : R.string.ul_good_evening;
+            panelGreeting.setText(getString(res, AiConfig.callName(this)));
+        }
+        if (panelHint != null) {
+            if (!AiConfig.configured(this) && !Cactus.ready(this, Cactus.NEEDLE3)) {
+                panelHint.setText(R.string.ul_hint_no_key);
+            } else if (PilotService.connected()) {
+                panelHint.setText(R.string.ul_hint_pilot);
+            } else {
+                panelHint.setText(R.string.ul_hint_ready);
+            }
+        }
+        if (panelChipPilot != null) {
+            panelChipPilot.setVisibility(PilotService.connected() ? View.VISIBLE : View.GONE);
+        }
+        if (panelOrb != null) {
+            AiConfig.applyModel(this, panelOrb);
+        }
+    }
+
+    private void rebuildMessages() {
+        if (messages == null) {
+            return;
+        }
+        messages.removeAllViews();
+        List<AiChat.Msg> history = AiChat.history(this);
+        shownCount = history.size();
+        if (history.isEmpty()) {
+            addBubble("assistant", getString(R.string.ai_panel_welcome));
+            return;
+        }
+        for (AiChat.Msg msg : history) {
+            String text = msg.content;
+            if (msg.hasAudio() && text.length() == 0) {
+                text = "\uD83C\uDFA4  " + getString(R.string.ul_voice_message);
+            } else if (msg.hasImage() && text.length() == 0) {
+                text = getString(R.string.ul_photo_message);
+            }
+            if (text.length() > 0) {
+                addBubble(msg.role, text);
+            }
+        }
+        scrollDown();
+    }
+
+    private void cycleModel() {
+        org.json.JSONArray models = AiConfig.allModels(this);
+        String currentId = AiConfig.selectedModelId(this);
+        int next = 0;
+        for (int i = 0; i < models.length(); i++) {
+            org.json.JSONObject item = models.optJSONObject(i);
+            if (item != null && currentId.equals(item.optString("id"))) {
+                next = (i + 1) % models.length();
+            }
+        }
+        org.json.JSONObject picked = models.optJSONObject(next);
+        if (picked == null) {
+            return;
+        }
+        AiConfig.selectModel(this, picked.optString("id"));
+        Toast.makeText(this, getString(R.string.ul_look_now, picked.optString("name")),
+                Toast.LENGTH_SHORT).show();
+    }
+
+    private void updateAttachChip() {
+        if (attachChip != null) {
+            attachChip.setVisibility(attachImage.length() > 0 ? View.VISIBLE : View.GONE);
+        }
+    }
+
+    /** Opens the same camera page as AI home; the picture comes back here. */
+    private void openCameraFromFloat() {
+        Intent cam = new Intent(this, AiCamActivity.class);
+        cam.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        cam.putExtra(AiCamActivity.EXTRA_FLOAT, true);
+        try {
+            startActivity(cam);
+        } catch (RuntimeException e) {
+            Toast.makeText(this, R.string.ul_attach_failed, Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    /** Called by AiCamActivity when it was opened from the floating window. */
+    static void deliverPhoto(String path, String prompt) {
+        final FloatingAiService service = active;
+        if (service == null || path == null || path.length() == 0) {
+            return;
+        }
+        final String photo = path;
+        final String ask = prompt == null ? "" : prompt;
+        service.main.post(new Runnable() {
+            @Override
+            public void run() {
+                service.onCameraPhoto(photo, ask);
+            }
+        });
+    }
+
+    private void onCameraPhoto(String path, String prompt) {
+        if (panel == null) {
+            openPanel();
+        }
+        if (prompt.length() > 0) {
+            sendAi(prompt, path, "", prompt);
+        } else {
+            attachImage = path;
+            updateAttachChip();
+            Toast.makeText(this, R.string.ul_float_picture_ready, Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private LinearLayout panelChip(String text, int iconRes) {
+        LinearLayout view = new LinearLayout(this);
+        view.setOrientation(LinearLayout.HORIZONTAL);
+        view.setGravity(Gravity.CENTER_VERTICAL);
+        view.setBackground(UltronUi.round(this, UltronUi.CHIP, UltronUi.CHIP_STROKE, 20f));
+        view.setPadding(dp(12), dp(8), dp(15), dp(8));
+        android.widget.ImageView icon = new android.widget.ImageView(this);
+        icon.setImageResource(iconRes);
+        icon.setColorFilter(0xFFF4ECE6);
+        icon.setLayoutParams(new LinearLayout.LayoutParams(dp(17), dp(17)));
+        view.addView(icon);
+        TextView label = UltronUi.word(this, text, 13f, 0xFFF4ECE6, false);
+        label.setPadding(dp(7), 0, 0, 0);
+        view.addView(label);
+        return view;
     }
 
     private void closePanel() {
@@ -412,7 +721,18 @@ public class FloatingAiService extends Service {
                 // The panel was already removed.
             }
         }
+        main.removeCallbacks(syncTick);
         panel = null;
+        panelOrb = null;
+        panelBrand = null;
+        panelState = null;
+        panelGreeting = null;
+        panelHint = null;
+        panelChipRow = null;
+        panelChipPilot = null;
+        panelChipSee = null;
+        attachChip = null;
+        shownCount = -1;
         messages = null;
         scroll = null;
         input = null;
@@ -457,7 +777,19 @@ public class FloatingAiService extends Service {
             return;
         }
         final String text = input.getText().toString().trim();
-        if (text.length() == 0) {
+        if (text.length() == 0 && attachImage.length() == 0) {
+            return;
+        }
+        input.setText("");
+        final String image = attachImage;
+        attachImage = "";
+        updateAttachChip();
+        sendAi(text, image, "", text.length() > 0 ? text : getString(R.string.ul_photo_message));
+    }
+
+    /** Sends one message from the floating panel; same pipeline as the home page. */
+    private void sendAi(final String text, final String image, final String audio, String shown) {
+        if (busy) {
             return;
         }
         busy = true;
@@ -465,10 +797,9 @@ public class FloatingAiService extends Service {
             sendButton.setEnabled(false);
             sendButton.setAlpha(0.5f);
         }
-        input.setText("");
-        addBubble("user", text);
+        addBubble("user", shown);
         final TextView pending = addBubble("assistant", getString(R.string.ai_thinking));
-        AiChat.send(getApplicationContext(), text, new AiChat.Listener() {
+        AiChat.send(getApplicationContext(), text, image, audio, new AiChat.Listener() {
             @Override
             public void onReply(final String reply) {
                 main.post(new Runnable() {
@@ -484,6 +815,7 @@ public class FloatingAiService extends Service {
                         } else {
                             addBubble("assistant", reply);
                         }
+                        shownCount = AiChat.history(FloatingAiService.this).size();
                         scrollDown();
                         speak(reply);
                     }
@@ -496,13 +828,21 @@ public class FloatingAiService extends Service {
         if (!AiConfig.speakReplies(this) || text == null || text.length() == 0) {
             return;
         }
-        if (AiConfig.voiceModel(this) && VoiceOut.speakModel(this, text,
-                AiConfig.femaleVoice(this), new Runnable() {
-                    @Override
-                    public void run() {
-                        speakPhone(text);
-                    }
-                })) {
+        final Runnable phone = new Runnable() {
+            @Override
+            public void run() {
+                speakPhone(text);
+            }
+        };
+        String choice = AiModules.choice(this, AiModules.TTS);
+        String provider = AiModules.apiProvider(this, AiModules.TTS);
+        if (provider.length() > 0 && VoiceOut.speakProvider(this, provider, text,
+                AiConfig.femaleVoice(this), phone)) {
+            return;
+        }
+        boolean wantModel = AiModules.MODEL.equals(choice)
+                || (AiModules.AUTO.equals(choice) && AiConfig.voiceModel(this));
+        if (wantModel && VoiceOut.speakModel(this, text, AiConfig.femaleVoice(this), phone)) {
             return;
         }
         speakPhone(text);
@@ -558,38 +898,7 @@ public class FloatingAiService extends Service {
 
     /** Sends the recorded WAV as a voice message from the floating panel. */
     private void sendVoice(final String path) {
-        if (busy) {
-            return;
-        }
-        busy = true;
-        if (sendButton != null) {
-            sendButton.setEnabled(false);
-            sendButton.setAlpha(0.5f);
-        }
-        addBubble("user", "\uD83C\uDFA4  " + getString(R.string.ul_voice_message));
-        final TextView pending = addBubble("assistant", getString(R.string.ai_thinking));
-        AiChat.send(getApplicationContext(), "", "", path, new AiChat.Listener() {
-            @Override
-            public void onReply(final String reply) {
-                main.post(new Runnable() {
-                    @Override
-                    public void run() {
-                        busy = false;
-                        if (sendButton != null) {
-                            sendButton.setEnabled(true);
-                            sendButton.setAlpha(1f);
-                        }
-                        if (pending != null && pending.getParent() != null) {
-                            pending.setText(reply);
-                        } else {
-                            addBubble("assistant", reply);
-                        }
-                        scrollDown();
-                        speak(reply);
-                    }
-                });
-            }
-        });
+        sendAi("", "", path, "\uD83C\uDFA4  " + getString(R.string.ul_voice_message));
     }
 
     private TextView panelButton(String text, boolean primary) {

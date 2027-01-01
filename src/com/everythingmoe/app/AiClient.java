@@ -32,9 +32,29 @@ final class AiClient {
     }
 
     static String complete(Context context, String system, List<AiChat.Msg> history) throws Exception {
-        List<String> order = buildOrder(context);
+        AiChat.Msg lastUser = null;
+        for (int i = history.size() - 1; i >= 0; i--) {
+            if ("user".equals(history.get(i).role)) {
+                lastUser = history.get(i);
+                break;
+            }
+        }
+        // Chat module: Needle 3 on the phone answers plain text messages.
+        Exception offlineError = null;
+        if (AiModules.offlineModel(context, AiModules.LLM, Cactus.NEEDLE3).length() > 0) {
+            if (Cactus.ready(context, Cactus.NEEDLE3) && lastUser != null
+                    && !lastUser.hasImage() && !lastUser.hasAudio()) {
+                try {
+                    return Cactus.reply(context, lastUser.content, "");
+                } catch (Exception e) {
+                    offlineError = e;
+                }
+            }
+        }
+        List<String> order = buildOrder(context, preferred(context, lastUser));
         if (order.isEmpty()) {
-            throw new Exception(context.getString(R.string.ai_not_configured));
+            throw offlineError != null ? offlineError
+                    : new Exception(context.getString(R.string.ai_not_configured));
         }
         Exception last = null;
         for (String id : order) {
@@ -50,7 +70,26 @@ final class AiClient {
         throw last != null ? last : new Exception(context.getString(R.string.ai_not_configured));
     }
 
-    private static List<String> buildOrder(Context context) {
+    /**
+     * The provider the user pinned for this message's segment: Listen for a voice
+     * message, Look for a picture, Chat for plain text. Empty when Automatic.
+     */
+    private static String preferred(Context context, AiChat.Msg last) {
+        String value;
+        if (last != null && last.hasAudio()) {
+            value = AiModules.apiProvider(context, AiModules.STT);
+        } else if (last != null && last.hasImage()) {
+            value = AiModules.apiProvider(context, AiModules.VISION);
+        } else {
+            value = AiModules.apiProvider(context, AiModules.LLM);
+        }
+        if (value.length() == 0 || !AiKeys.configured(context, value)) {
+            return "";
+        }
+        return value;
+    }
+
+    private static List<String> buildOrder(Context context, String preferred) {
         List<String> list = new ArrayList<String>();
         // Offline: the on-phone model answers first. Online: paid providers stay first.
         boolean online = CallNet.online(context);
@@ -83,6 +122,10 @@ final class AiClient {
         }
         if (AiKeys.configured(context, AiKeys.CUSTOM)) {
             list.add(AiKeys.CUSTOM);
+        }
+        if (preferred != null && preferred.length() > 0 && AiKeys.configured(context, preferred)) {
+            list.remove(preferred);
+            list.add(0, preferred);
         }
         return list;
     }

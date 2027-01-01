@@ -98,6 +98,22 @@ final class AiChat {
                 final String reply;
                 List<Msg> list = AiChats.currentMessages(app);
                 boolean plain = image.length() == 0 && audio.length() == 0;
+                // Listen module: on-phone Whistle turns the voice into words first.
+                if (audio.length() > 0 && image.length() == 0
+                        && AiModules.offlineModel(app, AiModules.STT, Cactus.WHISTLE).length() > 0
+                        && Cactus.ready(app, Cactus.WHISTLE)) {
+                    try {
+                        String said = Cactus.transcribe(app, audio);
+                        if (said != null && said.length() > 0) {
+                            AiChats.replaceLast(app, said);
+                            list = AiChats.currentMessages(app);
+                        }
+                    } catch (Exception e) {
+                        // Keep the voice message; the configured AI can still take the audio.
+                    }
+                }
+                boolean needle = AiModules.offlineModel(app, AiModules.LLM, Cactus.NEEDLE3).length() > 0
+                        && Cactus.ready(app, Cactus.NEEDLE3);
                 Commands.Command command = Commands.parse(text);
                 String answer;
                 if (plain && command.kind == Commands.Kind.HELP) {
@@ -105,7 +121,7 @@ final class AiChat {
                 } else if (plain && command.kind != Commands.Kind.UNKNOWN) {
                     answer = AiActions.run(app, command);
                     AiChats.logActivity(app, text + " \u2192 " + answer);
-                } else if (!AiConfig.configured(app)) {
+                } else if (!AiConfig.configured(app) && !needle) {
                     answer = app.getString(R.string.ai_not_configured);
                 } else {
                     try {

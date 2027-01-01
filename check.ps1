@@ -898,6 +898,36 @@ foreach ($modernIconV in @('ic_save', 'call_photo', 'call_gallery', 'call_video'
     Assert-True ((Test-Path $iconPathV) -and ((Get-Content $iconPathV -Raw) -match '#FFFFFFFF') -and ((Get-Content $iconPathV -Raw) -notmatch '#FFFF4D6D|#FFC77DFF|#FFFF7F7F|#FF29C5F6|#FF2ED8A7')) "attach icon $modernIconV is a modern white vector"
 }
 
+# v1.214 Cactus on-phone models, AI modules and full floating window
+$cactusV = Get-Content (Join-Path $app 'Cactus.java') -Raw
+$modulesV = Get-Content (Join-Path $app 'AiModules.java') -Raw
+$aiChatV1214 = Get-Content (Join-Path $app 'AiChat.java') -Raw
+$aiClientV1214 = Get-Content (Join-Path $app 'AiClient.java') -Raw
+$voiceOutV1214 = Get-Content (Join-Path $app 'VoiceOut.java') -Raw
+$aiSettingsV1214 = Get-Content (Join-Path $app 'AiSettingsActivity.java') -Raw
+$aiManagerV1214 = Get-Content (Join-Path $app 'AiManagerActivity.java') -Raw
+$floatV1214 = Get-Content (Join-Path $app 'FloatingAiService.java') -Raw
+$aiCamV1214 = Get-Content (Join-Path $app 'AiCamActivity.java') -Raw
+$manifestV1214 = Get-Content (Join-Path $root 'AndroidManifest.xml') -Raw
+$orbV1214 = Get-Content (Join-Path $root 'assets/orb3d.html') -Raw
+Assert-True ($cactusV -match 'Cactus-Compute/needle3' -and $cactusV -match 'Cactus-Compute/whistle' -and $cactusV -match 'Cactus-Compute/mirage' -and $cactusV -match 'huggingface\.co/' -and $cactusV -match 'libcactus\.so' -and $cactusV -match 'nativeLibraryDir' -and $cactusV -match 'ProcessBuilder' -and $cactusV -match 'cactus_tools\.json' -and $cactusV -match 'function_calls') "Cactus downloads the three Hugging Face models and runs the bundled engine"
+Assert-True ($cactusV -notmatch 'new Thread\(') "Cactus engine runner starts no raw threads"
+Assert-True ((Test-Path (Join-Path $root 'native/arm64-v8a/libcactus.so')) -and ((Get-Item (Join-Path $root 'native/arm64-v8a/libcactus.so')).Length -gt 100000) -and (Test-Path (Join-Path $root 'native/armeabi-v7a/libcactus.so')) -and ((Get-Item (Join-Path $root 'native/armeabi-v7a/libcactus.so')).Length -gt 100000)) "the Cactus engine binaries are packed as native libs per ABI"
+Assert-True ((@(Get-ChildItem (Join-Path $root 'assets') -Recurse -Include *.cact,*.gguf -ErrorAction SilentlyContinue)).Count -eq 0) "no model weights are packed inside the APK assets"
+Assert-True ((Get-Content (Join-Path $root 'build.ps1') -Raw) -match 'cactusDir' -and $manifestV1214 -match 'android:extractNativeLibs="true"') "build.ps1 packs native/<abi>/*.so and the manifest extracts native libs"
+Assert-True ($modulesV -match '"module_"' -and $modulesV -match 'offline:' -and $modulesV -match 'api:') "modules store one choice per segment"
+Assert-True ($modulesV -match 'LLM = "llm"' -and $modulesV -match 'STT = "stt"' -and $modulesV -match 'TTS = "tts"' -and $modulesV -match 'VISION = "vision"' -and $modulesV -match 'Cactus\.NEEDLE3' -and $modulesV -match 'Cactus\.WHISTLE' -and $modulesV -match 'Cactus\.MIRAGE') "the modules cover LLM, STT, TTS and vision with on-phone and API options"
+Assert-True ($aiSettingsV1214 -match 'PAGE_MODULES' -and $aiSettingsV1214 -match 'buildModules' -and $aiSettingsV1214 -match 'pickModule' -and $aiSettingsV1214 -match 'Cactus\.download' -and $aiSettingsV1214 -match 'Cactus\.delete' -and $aiManagerV1214 -match 'PAGE_MODULES' -and $aiManagerV1214 -match 'AiModules\.overview') "the Modules page downloads, deletes and picks modules, and the AI menu has a Modules row"
+Assert-True ($aiChatV1214 -match 'Cactus\.transcribe' -and $aiChatV1214 -match 'AiChats\.replaceLast' -and $aiClientV1214 -match 'Cactus\.reply' -and $aiClientV1214 -match 'preferred\(' -and $voiceOutV1214 -match 'speakProvider' -and $voiceOutV1214 -match '/audio/speech' -and $aiHomeV1213 -match 'AiModules\.choice' -and $floatV1214 -match 'AiModules\.choice' -and $floatV1214 -match 'VoiceOut\.speakProvider') "the chat, listen, speak and look segments follow the module settings"
+Assert-True ($floatV1214 -match 'panelOrb' -and $floatV1214 -match 'panelChipSee' -and $floatV1214 -match 'panelChipPilot' -and $floatV1214 -match 'openCameraFromFloat' -and $floatV1214 -match 'deliverPhoto' -and $floatV1214 -match 'rebuildMessages' -and $floatV1214 -match 'syncTick' -and $floatV1214 -match 'sendAi' -and $floatV1214 -match 'cycleModel' -and $aiCamV1214 -match 'EXTRA_FLOAT' -and $aiCamV1214 -match 'FloatingAiService\.deliverPhoto') "the floating window mirrors the AI home page and syncs with it"
+$needV1214 = @('ul_modules', 'ul_modules_caption', 'ul_modules_note', 'ul_module_llm', 'ul_module_stt', 'ul_module_tts', 'ul_module_vision', 'ul_module_auto', 'ul_module_offline_fmt', 'ul_module_api_fmt', 'ul_cactus_caption', 'ul_cactus_note', 'ul_cactus_needle3', 'ul_cactus_whistle', 'ul_cactus_mirage', 'ul_cactus_mb', 'ul_cactus_state_ready', 'ul_cactus_state_busy', 'ul_cactus_state_none', 'ul_cactus_download', 'ul_cactus_wait', 'ul_cactus_delete', 'ul_cactus_downloaded', 'ul_cactus_download_first', 'ul_cactus_no_engine', 'ul_cactus_missing', 'ul_cactus_no_vision', 'ul_cactus_no_vision_bad', 'ul_float_open', 'ul_float_picture_attached', 'ul_float_picture_ready', 'ul_needle_no_answer')
+$stringsV1214 = [xml](Get-Content (Join-Path $root 'res/values/strings.xml') -Raw)
+$namesV1214 = @($stringsV1214.resources.string | ForEach-Object { $_.name })
+$bnV1214 = [xml](Get-Content (Join-Path $root 'res/values-bn/strings.xml') -Raw)
+$bnNamesV1214 = @($bnV1214.resources.string | ForEach-Object { $_.name })
+Assert-True ((@($needV1214 | Where-Object { $namesV1214 -notcontains $_ })).Count -eq 0 -and (@($needV1214 | Where-Object { $bnNamesV1214 -notcontains $_ })).Count -eq 0) "v1.214 module and Cactus strings exist in English and Bangla"
+Assert-True ($orbV1214 -match 'pinwheel blades' -and $orbV1214 -match 'limbal ring' -and $orbV1214 -match 'Itachi' -and $orbV1214 -notmatch 'Inner hook that curls back') "the Sharingan eye uses the Itachi pinwheel design"
+
 if ($failed -gt 0) {
     Write-Host "$failed check(s) failed" -ForegroundColor Red
     exit 1

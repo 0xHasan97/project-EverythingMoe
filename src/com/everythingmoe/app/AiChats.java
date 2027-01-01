@@ -132,6 +132,21 @@ final class AiChats {
         }
     }
 
+    /** Replaces the words of the last message after on-phone speech to text. */
+    static void replaceLast(Context context, String content) {
+        synchronized (LOCK) {
+            List<Chat> list = load(context);
+            Chat chat = list.get(currentIndex(context));
+            if (chat.messages.isEmpty()) {
+                return;
+            }
+            int at = chat.messages.size() - 1;
+            AiChat.Msg old = chat.messages.get(at);
+            chat.messages.set(at, new AiChat.Msg(old.role, content, old.image, ""));
+            save(context, list);
+        }
+    }
+
     /** Deletes one message of the current chat. */
     static void removeCurrentMessage(Context context, int index) {
         synchronized (LOCK) {

@@ -489,6 +489,19 @@ New-Item -ItemType Directory -Force -Path $nativeStage | Out-Null
 # platform's own. Full takes the FFmpegKit AAR's classes and arm64 libraries, which land
 # as stored lib/<abi> entries, so Android trusts them as part of the installed package.
 $nativeDirs = @(Join-Path $ProjectDir "lib")
+# The Cactus on-phone engine (Needle 3, Whistle, Mirage) ships as native/arm64-v8a/libcactus.so
+# and native/armeabi-v7a/libcactus.so. It goes into lib/<abi>/ like any other native code, so
+# Android extracts it as an executable file the app can run.
+$cactusDir = Join-Path $ProjectDir "native"
+if (Test-Path $cactusDir) {
+    foreach ($abiDir in (Get-ChildItem $cactusDir -Directory)) {
+        $abiTarget = Join-Path $nativeStage ("lib/" + $abiDir.Name)
+        New-Item -ItemType Directory -Force -Path $abiTarget | Out-Null
+        foreach ($so in (Get-ChildItem $abiDir.FullName -Filter *.so)) {
+            Copy-Item $so.FullName (Join-Path $abiTarget $so.Name) -Force
+        }
+    }
+}
 if ($ENHANCED) {
     $libAars += Get-Item $BUNDLED_AAR
 }

@@ -69,6 +69,15 @@ public class AiManagerActivity extends Activity {
                 open(AiSettingsActivity.PAGE_KEYS);
             }
         });
+        UltronUi.divider(card1);
+        card1.addView(UltronUi.listRow(this, R.drawable.ic_ai, getString(R.string.ul_modules),
+                AiModules.overview(this), true));
+        card1.getChildAt(card1.getChildCount() - 1).setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                open(AiSettingsActivity.PAGE_MODULES);
+            }
+        });
         addCard(card1);
 
         LinearLayout card2 = UltronUi.card(this);

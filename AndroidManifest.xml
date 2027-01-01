@@ -52,6 +52,7 @@
         android:name="com.everythingmoe.app.MoeApp"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
+        android:extractNativeLibs="true"
         android:allowBackup="true"
         android:supportsRtl="true"
         android:fullBackupContent="@xml/backup_rules"

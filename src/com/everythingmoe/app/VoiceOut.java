@@ -12,6 +12,8 @@ import java.io.File;
 import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.io.ByteArrayOutputStream;
+import java.net.HttpURLConnection;
 import java.net.InetAddress;
 import java.net.Socket;
 import java.net.URL;
@@ -87,6 +89,116 @@ final class VoiceOut {
             }
         });
         return true;
+    }
+
+    /**
+     * Asks an API provider for speech through its OpenAI compatible /audio/speech
+     * endpoint and plays it. Returns false when the provider is not configured.
+     */
+    static boolean speakProvider(Context context, String providerId, String text, boolean female,
+                                 final Runnable onFail) {
+        if (text == null || text.trim().length() == 0 || providerId == null
+                || providerId.length() == 0 || !AiKeys.configured(context, providerId)) {
+            return false;
+        }
+        final Context app = context.getApplicationContext();
+        final String endpoint = AiKeys.endpoint(app, providerId).replaceAll("/+$", "");
+        if (endpoint.length() == 0) {
+            return false;
+        }
+        final String model = AiKeys.OPENAI.equals(providerId) ? "tts-1" : AiKeys.model(app, providerId);
+        final String input = text.trim();
+        final String voice = female ? "nova" : "onyx";
+        final String key = AiKeys.code(app, providerId);
+        final Handler main = new Handler(Looper.getMainLooper());
+        Bg.io(new Runnable() {
+            @Override
+            public void run() {
+                File out = new File(app.getCacheDir(), "tts_api.bin");
+                boolean ok = false;
+                try {
+                    JSONObject body = new JSONObject();
+                    body.put("model", model);
+                    body.put("input", input);
+                    body.put("voice", voice);
+                    body.put("response_format", "mp3");
+                    byte[] audio = openAiPost(endpoint + "/audio/speech", key, body.toString());
+                    if (audio != null && audio.length > 512) {
+                        FileOutputStream stream = new FileOutputStream(out);
+                        try {
+                            stream.write(audio);
+                        } finally {
+                            stream.close();
+                        }
+                        ok = true;
+                    }
+                } catch (Exception e) {
+                    ok = false;
+                }
+                final boolean ready = ok;
+                final File file = out;
+                main.post(new Runnable() {
+                    @Override
+                    public void run() {
+                        if (ready) {
+                            play(file);
+                        } else if (onFail != null) {
+                            onFail.run();
+                        }
+                    }
+                });
+            }
+        });
+        return true;
+    }
+
+    /** HTTPS (or private local HTTP) POST that returns the raw body bytes. */
+    private static byte[] openAiPost(String url, String key, String payload) throws Exception {
+        URL parsed = new URL(url);
+        if (!"https".equalsIgnoreCase(parsed.getProtocol())) {
+            InetAddress address = InetAddress.getByName(parsed.getHost());
+            if (!address.isLoopbackAddress() && !address.isSiteLocalAddress()) {
+                throw new Exception("local only");
+            }
+        }
+        HttpURLConnection connection = (HttpURLConnection) parsed.openConnection();
+        try {
+            connection.setRequestMethod("POST");
+            connection.setConnectTimeout(TIMEOUT_MS);
+            connection.setReadTimeout(TIMEOUT_MS);
+            connection.setDoOutput(true);
+            connection.setRequestProperty("Content-Type", "application/json; charset=utf-8");
+            if (key != null && key.length() > 0) {
+                connection.setRequestProperty("Authorization", "Bearer " + key);
+            }
+            byte[] bytes = payload.getBytes("UTF-8");
+            OutputStream out = connection.getOutputStream();
+            try {
+                out.write(bytes);
+            } finally {
+                out.close();
+            }
+            if (connection.getResponseCode() < 200 || connection.getResponseCode() >= 300) {
+                return null;
+            }
+            InputStream in = connection.getInputStream();
+            try {
+                ByteArrayOutputStream buffer = new ByteArrayOutputStream();
+                byte[] chunk = new byte[8192];
+                int got;
+                while ((got = in.read(chunk)) >= 0) {
+                    buffer.write(chunk, 0, got);
+                    if (buffer.size() > 8 * 1024 * 1024) {
+                        break;
+                    }
+                }
+                return buffer.toByteArray();
+            } finally {
+                in.close();
+            }
+        } finally {
+            connection.disconnect();
+        }
     }
 
     private static void play(File file) {

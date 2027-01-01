@@ -53,6 +53,8 @@ import java.util.List;
 public class AiCamActivity extends Activity {
     public static final String EXTRA_PATH = "path";
     public static final String EXTRA_PROMPT = "prompt";
+    /** True when the camera was opened from the floating window; the picture goes there. */
+    public static final String EXTRA_FLOAT = "to_float";
     private static final int REQ_CAM = 811;
 
     /** One camera device with its preview view, session and JPEG output. */
@@ -953,11 +955,16 @@ public class AiCamActivity extends Activity {
                             return;
                         }
                         if (path.length() > 0) {
-                            Intent result = new Intent();
-                            result.putExtra(EXTRA_PATH, path);
-                            result.putExtra(EXTRA_PROMPT, prompt == null ? "" : prompt);
-                            setResult(RESULT_OK, result);
-                            finish();
+                            if (getIntent().getBooleanExtra(EXTRA_FLOAT, false)) {
+                                FloatingAiService.deliverPhoto(path, prompt == null ? "" : prompt);
+                                finish();
+                            } else {
+                                Intent result = new Intent();
+                                result.putExtra(EXTRA_PATH, path);
+                                result.putExtra(EXTRA_PROMPT, prompt == null ? "" : prompt);
+                                setResult(RESULT_OK, result);
+                                finish();
+                            }
                         } else {
                             Toast.makeText(AiCamActivity.this, R.string.ul_attach_failed,
                                     Toast.LENGTH_SHORT).show();
@@ -1029,11 +1036,16 @@ public class AiCamActivity extends Activity {
                             return;
                         }
                         if (path.length() > 0) {
-                            Intent result = new Intent();
-                            result.putExtra(EXTRA_PATH, path);
-                            result.putExtra(EXTRA_PROMPT, finalPrompt);
-                            setResult(RESULT_OK, result);
-                            finish();
+                            if (getIntent().getBooleanExtra(EXTRA_FLOAT, false)) {
+                                FloatingAiService.deliverPhoto(path, finalPrompt);
+                                finish();
+                            } else {
+                                Intent result = new Intent();
+                                result.putExtra(EXTRA_PATH, path);
+                                result.putExtra(EXTRA_PROMPT, finalPrompt);
+                                setResult(RESULT_OK, result);
+                                finish();
+                            }
                         } else {
                             Toast.makeText(AiCamActivity.this, R.string.ul_attach_failed,
                                     Toast.LENGTH_SHORT).show();
