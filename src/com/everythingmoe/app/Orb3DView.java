@@ -37,14 +37,54 @@ public class Orb3DView extends WebView {
         setOverScrollMode(OVER_SCROLL_NEVER);
         setFocusable(false);
         setClickable(false);
+        setWebChromeClient(new android.webkit.WebChromeClient() {
+            @Override
+            public boolean onConsoleMessage(android.webkit.ConsoleMessage message) {
+                if (message != null) {
+                    android.util.Log.i("Orb3D", message.messageLevel() + " " + message.message()
+                            + " @" + message.lineNumber() + " " + message.sourceId());
+                }
+                return true;
+            }
+        });
         setWebViewClient(new WebViewClient() {
             @Override
             public void onPageFinished(WebView view, String url) {
                 ready = true;
                 push();
             }
+
+            @Override
+            public android.webkit.WebResourceResponse shouldInterceptRequest(WebView view,
+                    android.webkit.WebResourceRequest request) {
+                android.net.Uri uri = request.getUrl();
+                if (uri != null && "appassets.androidplatform.net".equals(uri.getHost())) {
+                    String path = uri.getPath();
+                    if (path != null && path.startsWith("/assets/")) {
+                        String name = path.substring("/assets/".length());
+                        if (name.indexOf("..") < 0) {
+                            try {
+                                java.io.InputStream stream = getContext().getAssets().open(name);
+                                String mime = "application/octet-stream";
+                                if (name.endsWith(".html")) {
+                                    mime = "text/html";
+                                } else if (name.endsWith(".js")) {
+                                    mime = "text/javascript";
+                                } else if (name.endsWith(".json")) {
+                                    mime = "application/json";
+                                }
+                                return new android.webkit.WebResourceResponse(mime, "utf-8", stream);
+                            } catch (Exception e) {
+                                return null;
+                            }
+                        }
+                    }
+                }
+                return null;
+            }
         });
-        loadUrl("file:///android_asset/orb3d.html");
+        // Served over https:// appassets so ES modules (three.js WebGPU and TSL) load from assets.
+        loadUrl("https://appassets.androidplatform.net/assets/orb3d.html");
     }
 
     @Override

@@ -675,25 +675,26 @@ public class AiCamActivity extends Activity {
         return best != null ? best : sizes[0];
     }
 
+    /**
+     * The TextureView rotates and scales the camera preview for the current
+     * screen orientation by itself, so the preview only needs the front mirror.
+     */
     private void configureTransform(Slot slot) {
-        Size size = slot.previewSize;
-        int viewWidth = slot.view.getWidth();
-        int viewHeight = slot.view.getHeight();
-        if (size == null || viewWidth == 0 || viewHeight == 0) {
-            return;
+        slot.view.setTransform(null);
+        slot.view.setScaleX(slot.front ? -1f : 1f);
+    }
+
+    @Override
+    public void onConfigurationChanged(android.content.res.Configuration newConfig) {
+        super.onConfigurationChanged(newConfig);
+        Slot first = mainSlot;
+        if (first != null) {
+            configureTransform(first);
         }
-        Matrix matrix = new Matrix();
-        RectF viewRect = new RectF(0, 0, viewWidth, viewHeight);
-        RectF bufferRect = new RectF(0, 0, size.getHeight(), size.getWidth());
-        float centerX = viewRect.centerX();
-        float centerY = viewRect.centerY();
-        bufferRect.offset(centerX - bufferRect.centerX(), centerY - bufferRect.centerY());
-        matrix.setRectToRect(viewRect, bufferRect, Matrix.ScaleToFit.FILL);
-        float scale = Math.max((float) viewHeight / size.getHeight(),
-                (float) viewWidth / size.getWidth());
-        matrix.postScale(scale, scale, centerX, centerY);
-        matrix.postRotate(90f, centerX, centerY);
-        slot.view.setTransform(matrix);
+        Slot second = pipSlot;
+        if (second != null) {
+            configureTransform(second);
+        }
     }
 
     private void onSlotFail(final Slot slot) {
